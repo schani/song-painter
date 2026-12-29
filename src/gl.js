@@ -14,7 +14,8 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
 const PLACE = `vec2 corner() { return vec2(gl_VertexID & 1, gl_VertexID >> 1 & 1); }
 vec4 place(vec2 p) { return vec4(p.x / uSize.x * 2. - 1., 1. - p.y / uSize.y * 2., 0, 1); }
 `
-const SLOPE = `uniform sampler2D uSim; uniform vec2 uCell; vec2 slope(vec2 q) { vec2 x = vec2(uCell.x, 0), y = vec2(0, uCell.y); return vec2(textureLod(uSim, q + x, 0.).r - textureLod(uSim, q - x, 0.).r, textureLod(uSim, q + y, 0.).r - textureLod(uSim, q - y, 0.).r); }
+// How the ripples bend the picture at a place: their slope, and how far the paint is dragged aside. The 'bend' pass works it out once per cell.
+const PULL = `uniform sampler2D uPull; vec4 pull(vec2 q) { return textureLod(uPull, q, 0.); }
 `
 const SHADERS = {
 	rect: [`uniform vec4 uRect; ${PLACE} void main() { gl_Position = place(uRect.xy + corner() * uRect.zw); }`],
@@ -83,11 +84,11 @@ void main() {
 	o0 = vec4(c, 1) * a; o1 = vec4(h, .85, 0, 1) * a; o2 = vec4(vec2(cos(v.z), sin(v.z)) * uWay * .5 + .5, 0, 1) * a;
 }`],
 	// The wet picture: ground and strokes, bent by ripples, with the bristles creeping forward.
-	wet: ['rect', `uniform sampler2D uG0, uG1, uA, uB, uF; ${SLOPE}uniform vec4 uHead, uFinish; uniform float uPhase, uTime, uBend, uFree;
+	wet: ['rect', `uniform sampler2D uG0, uG1, uA, uB, uF; ${PULL}uniform vec4 uHead, uFinish; uniform float uPhase, uTime, uBend, uFree;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 void main() {
 	vec2 p = spot(), px = 1. / vec2(textureSize(uA, 0)), uv = gl_FragCoord.xy * px, one = uScale * px; // one: a CSS pixel
-	vec2 push = (textureLod(uSim, uv, 0.).ba + slope(uv) * uBend * 3.2) * uFree; float dx = uHead.x - p.x;
+	vec4 k = pull(uv); vec2 push = (k.ba + k.rg * uBend * 3.2) * uFree; float dx = uHead.x - p.x;
 	push.y += uFree * uHead.w * step(uHead.y, p.y) * step(p.y, uHead.z) * step(0., dx) * 2.6 * sin(dx * .22) * exp(-dx / 50.); // like strings, just plucked by the playhead
 	vec4 g0 = texture(uG0, uv + push * .7 * one), g1 = texture(uG1, uv + push * .7 * one), a = vec4(0), b = vec4(0);
 	vec2 q = uv + (push + (vec2(noise(p / 38. + uTime * .3), noise(p / 38. + 40. - uTime * .26)) - .5) * 4. * uFree) * one; vec4 f = texture(uF, q);
@@ -109,17 +110,19 @@ void main() {
 	s.g = (s.g + (l.r - 4. * s.r) * uWave.x) * uWave.y; s.r = (s.r + s.g) * .998; s.ba = mix(s.ba, l.ba * .25, .16) * .955;
 	vec2 p = spot(); float y = p.y - floor(p.y / uGrid.z) * uGrid.z; o = clamp(s * smoothstep(-2., 9., min(min(p.x, uSize.x - p.x) - uPanel.x, min(y - uPanel.y, uGrid.z - uPanel.z - y))), -30., 30.);
 }`],
+	bend: ['rect', `uniform sampler2D uSim; out vec4 o;
+void main() { ivec2 i = ivec2(gl_FragCoord.xy), m = textureSize(uSim, 0) - 1; o = vec4(texelFetch(uSim, min(i + ivec2(1, 0), m), 0).r - texelFetch(uSim, max(i - ivec2(1, 0), ivec2(0)), 0).r, texelFetch(uSim, min(i + ivec2(0, 1), m), 0).r - texelFetch(uSim, max(i - ivec2(0, 1), ivec2(0)), 0).r, texelFetch(uSim, i, 0).ba); }`],
 	poke: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aCol; out vec2 vP; flat out vec4 vC; ${PLACE}
 void main() { vP = corner() * 2. - 1.; vC = aCol; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
 	`in vec2 vP; flat in vec4 vC; out vec4 o; void main() { float d = dot(vP, vP); if (d > 1.) discard; o = vC * (1. - d) * (1. - d); }`],
 	// Notes, creatures, sparks and halos are all little shapes with a distance to their edge.
-	mark: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aKind; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aBed; uniform float uPad, uTime, uBend, uFree; uniform vec4 uHead; ${SLOPE}
+	mark: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aKind; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aBed; uniform float uPad, uTime, uBend, uFree; uniform vec4 uHead; ${PULL}
 out vec2 vP; flat out vec2 vB; flat out vec4 vKind, vCol, vBed; ${PLACE}
 void main() {
 	float dx = aBox.x - aBox.z - uHead.x, near = uFree * uHead.w * step(uHead.y, aBox.y) * step(aBox.y, uHead.z) * exp(-dx * dx / 700.); // notes stir as the playhead comes
 	vec2 size = aBox.zw * aKind.z * vec2(1., 1. + .3 * near), e = size + uPad + aBed.w, p = (corner() * 2. - 1.) * e; float c = cos(aKind.x), s = sin(aKind.x);
-	vP = p; vB = size; vKind = aKind; vCol = aCol; vBed = aBed; vec2 q = aBox.xy + vec2(p.x * c - p.y * s, p.x * s + p.y * c), at = vec2(q.x, uSize.y - aBox.y) / uSize;
-	q += uFree * (vec2(-1, 1) * (textureLod(uSim, at, 0.).ba * .8 + slope(at) * uBend * 2.4) + vec2(0, .9 * sin(uTime * 1.6 + q.x * .04)));
+	vP = p; vB = size; vKind = aKind; vCol = aCol; vBed = aBed; vec2 q = aBox.xy + vec2(p.x * c - p.y * s, p.x * s + p.y * c), at = vec2(q.x, uSize.y - aBox.y) / uSize; vec4 k = pull(at);
+	q += uFree * (vec2(-1, 1) * (k.ba * .8 + k.rg * uBend * 2.4) + vec2(0, .9 * sin(uTime * 1.6 + q.x * .04)));
 	gl_Position = place(q); }`,
 	`in vec2 vP; flat in vec2 vB; flat in vec4 vKind, vCol, vBed; uniform int uMode; uniform float uSolid, uOwn;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
@@ -170,7 +173,7 @@ void main() {
 void main() { vP = corner() * 2. - 1.; vC = aCol.rgb * aCol.a; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
 	`in vec2 vP; flat in vec3 vC; out vec4 o; void main() { float d = dot(vP, vP); if (d > 1.) discard; float f = 1. - d; o = vec4(vC * f * f * f, 1); }`],
 	copy: ['rect', `uniform sampler2D uA, uB, uF; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; void main() { ivec2 i = ivec2(gl_FragCoord.xy); o0 = texelFetch(uA, i, 0); o1 = texelFetch(uB, i, 0); o2 = texelFetch(uF, i, 0); }`],
-	light: ['rect', `uniform sampler2D uA, uB, uGlow; ${SLOPE}uniform vec4 uHead, uGrid, uPanel; uniform vec3 uHeadC, uLamp; uniform float uAmb, uNight, uFrame, uBend, uFree; out vec4 o;
+	light: ['rect', `uniform sampler2D uA, uB, uGlow; ${PULL}uniform vec4 uHead, uGrid, uPanel; uniform vec3 uHeadC, uLamp; uniform float uAmb, uNight, uFrame, uBend, uFree; out vec4 o;
 float lum(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
 float h(ivec2 i) { return texelFetch(uB, i, 0).r; }
 void main() {
@@ -183,7 +186,7 @@ void main() {
 		vec3 c = pow(g * .16 * uNight, vec3(.55)); o = vec4(c * .5, s); return;
 	}
 	float gx = (h(i + ivec2(1, 0)) - h(i - ivec2(1, 0))) * .5 * uScale, gy = (h(i + ivec2(0, 1)) - h(i - ivec2(0, 1))) * .5 * uScale, shine = texelFetch(uB, i, 0).g, own = texelFetch(uB, i, 0).b;
-	vec2 w = slope(uv) * uBend * uFree * .16; gx += w.x; gy += w.y; // ripples catch the light too
+	vec2 w = pull(uv).rg * uBend * uFree * .16; gx += w.x; gy += w.y; // ripples catch the light too
 	vec3 n = normalize(vec3(-gx, -gy, 1.25)), c = pow(a.rgb / a.a, vec3(2.2));
 	vec3 L = normalize(vec3(-.55, .62, .72)), lit = c * uAmb * (.34 + .66 * max(dot(n, L), 0.) / L.z) * uLamp;
 	lit += uLamp * uAmb * shine * (.3 * pow(max(dot(n, normalize(L + vec3(0, 0, 1))), 0.), 46.) );
@@ -260,8 +263,8 @@ function makePainter(canvas) {
 	function view(w, h, scale, moves) {
 		const pw = Math.max(2, Math.round(w * scale)), ph = Math.max(2, Math.round(h * scale)), paint = [gl.RGBA8, gl.RGBA16F], strokes = [...paint, gl.RGBA8], part = (n, d, f, depth) => target(Math.ceil(n / d), Math.ceil(ph / d), f, depth), soft = moves ? 1.5 : 1
 		const layers = { ground: part(pw, soft, paint), base: part(pw, 1, strokes), top: part(pw, 1, paint), at: part(pw, 1, [gl.RGBA16F], true), glow: part(pw, 4 * Math.max(1, scale / 2), [gl.RGBA16F]) }
-		if (moves) { layers.wet = part(pw, 1, strokes); layers.sim = target(Math.ceil(w / 4), Math.ceil(h / 4), [gl.RGBA16F]); layers.sim2 = target(Math.ceil(w / 4), Math.ceil(h / 4), [gl.RGBA16F]) }
-		const sim = () => (moves ? layers.sim : calm), all = { uSize: [w, h], uScale: scale }, wave = () => ({ uSim: sim().t[0], uCell: [1 / sim().w, 1 / sim().h] })
+		if (moves) { layers.wet = part(pw, 1, strokes); for (const k of ['sim', 'sim2', 'pull']) layers[k] = target(Math.ceil(w / 4), Math.ceil(h / 4), [gl.RGBA16F]) }
+		const all = { uSize: [w, h], uScale: scale }, pull = { uPull: (moves ? layers.pull : calm).t[0] }
 		const onto = (name, blend) => { const L = layers[name]; gl.bindFramebuffer(gl.FRAMEBUFFER, L ? L.fb : null); gl.viewport(0, 0, L ? L.w : pw, L ? L.h : ph); gl.disable(gl.DEPTH_TEST); if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA) } else gl.disable(gl.BLEND) }
 		const wipe = (name) => { onto(name); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
 		const clip = (r) => { gl.enable(gl.SCISSOR_TEST); const x0 = Math.floor(r[0] * scale), y0 = Math.floor((h - r[1] - r[3]) * scale); gl.scissor(Math.max(0, x0), Math.max(0, y0), Math.max(0, Math.ceil((r[0] + r[2]) * scale) - Math.max(0, x0)), Math.max(0, Math.ceil((h - r[1]) * scale) - Math.max(0, y0))) }
@@ -294,15 +297,16 @@ function makePainter(canvas) {
 			ripple(look, pokes, steps) { // new knocks, then the water carries them on
 				if (pokes.length) { onto('sim', 'add'); use('poke', all); lights(pokes) }
 				for (let i = 0; i < steps; i++) { onto('sim2'); use('ripple', { ...all, uScale: layers.sim.w / w, uRect: [0, 0, w, h], uSim: layers.sim.t[0], ...look }); rect(); [layers.sim, layers.sim2] = [layers.sim2, layers.sim] }
+				if (pokes.length || steps) { onto('pull'); use('bend', { ...all, uRect: [0, 0, w, h], uSim: layers.sim.t[0] }); rect() }
 			},
-			wet(from, look) { const g = layers.ground.t, a = layers[from].t; onto('top'); use('wet', { ...all, ...wave(), uRect: [0, 0, w, h], uG0: g[0], uG1: g[1], uA: a[0], uB: a[1], uF: a[2], ...look }); rect() },
-			marks(list, look) { if (!list.length) return; onto('top', 'over'); use('mark', { ...all, ...wave(), uPad: 1.5, uMode: 0, uSolid: 1, uOwn: 0.5, ...look }); (list instanceof Float32Array ? kept : marks)(list) }, // notes that stay put come as a Float32Array and are sent only once
+			wet(from, look) { const g = layers.ground.t, a = layers[from].t; onto('top'); use('wet', { ...all, ...pull, uRect: [0, 0, w, h], uG0: g[0], uG1: g[1], uA: a[0], uB: a[1], uF: a[2], ...look }); rect() },
+			marks(list, look) { if (!list.length) return; onto('top', 'over'); use('mark', { ...all, ...pull, uPad: 1.5, uMode: 0, uSolid: 1, uOwn: 0.5, ...look }); (list instanceof Float32Array ? kept : marks)(list) }, // notes that stay put come as a Float32Array and are sent only once
 			light(look, glow = []) {
 				wipe('glow'); if (glow.length) { onto('glow', 'add'); use('glow', all); lights(glow) }
 				onto(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
-				use('light', { ...all, ...wave(), uRect: [0, 0, w, h], uA: layers.top.t[0], uB: layers.top.t[1], uGlow: layers.glow.t[0], ...look }); rect()
+				use('light', { ...all, ...pull, uRect: [0, 0, w, h], uA: layers.top.t[0], uB: layers.top.t[1], uGlow: layers.glow.t[0], ...look }); rect()
 			},
-			shine(list, sparks, night, look) { for (const [L, m] of [[list, 1], [sparks, 2]]) if (L.length) { onto(null, night ? 'add' : 'over'); use('mark', { ...all, ...wave(), ...look, uFree: m === 1 ? look.uFree : 0, uPad: m === 1 ? 9 : 0, uMode: m, uSolid: night ? 0 : 1 }); marks(L) } }
+			shine(list, sparks, night, look) { for (const [L, m] of [[list, 1], [sparks, 2]]) if (L.length) { onto(null, night ? 'add' : 'over'); use('mark', { ...all, ...pull, ...look, uFree: m === 1 ? look.uFree : 0, uPad: m === 1 ? 9 : 0, uMode: m, uSolid: night ? 0 : 1 }); marks(L) } }
 		}
 	}
 	return { gl, view }
