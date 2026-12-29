@@ -74,7 +74,7 @@ function play(from, sure) {
 	tuning = 0
 	if (head < loop[0] || head >= loop[1]) head = loop[0]
 	playing = true; jumpTo = null
-	const now = g.ctx.currentTime + 0.09, slowly = 1.08 * spb(), first = head < 0.01 && !loop[0] ? cast().filter((s) => ['tune', 'fancy'].includes(s.b) && s.lanes[0]?.t0 === 0) : [], t = now + (first.length ? G.upbeat * slowly : 0)
+	const now = g.ctx.currentTime + 0.09, slowly = 1.03 * spb(), first = head < 0.01 && !loop[0] ? cast().filter((s) => ['tune', 'fancy'].includes(s.b) && s.lanes[0]?.t0 === 0) : [], t = now + (first.length ? G.upbeat * slowly : 0)
 	g.bus.gain.cancelScheduledValues(0); g.bus.gain.setValueAtTime(0.62, now - 0.04)
 	for (const st of first) for (const n of G.lead) sound(g, st, { m: n.m + Math.round((st.lanes[0].c(0) - G.mid) / 12) * 12, v: 0.72, t: n.t - 9 }, now + n.t * slowly, n.d * 0.95 * slowly, song.key) // the notes a tune takes before its first bar
 	sched = { beat: head, time: t }; marks = []; pass++; newPulse(); flashes = []

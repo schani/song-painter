@@ -185,7 +185,7 @@ const beatVel = (G, t) => (mod(t, G.bar) < 0.01 ? 0.08 : mod(t, G.bpc) < 0.01 ? 
 // Each line of the song swells toward its highest note and fades as it comes to rest.
 const arc = (G, t) => {
 	const p = G.phrases.find((p) => t < p.over); if (!p) return -0.03
-	const x = clamp(t < p.peak ? (t - p.from) / (p.peak - p.from) : (p.over - t) / (p.over - p.peak), 0, 1); return 0.19 * x * (2 - x) - 0.07
+	const x = clamp(t < p.peak ? (t - p.from) / (p.peak - p.from) : (p.over - t) / (p.over - p.peak), 0, 1); return 0.24 * x * (2 - x) - 0.12
 }
 const DIG = (s) => [...s].map((c) => (c === '.' ? 0 : +c / 9))
 

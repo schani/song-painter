@@ -31,7 +31,7 @@ Mountain King creeps in, goes disco or gets burgled by cats. Each song also has 
 
 ## The players breathe
 
-Nobody great plays like a clock. The players slow down as a line comes to rest, linger on its highest note and take a breath before the next one. They roll their chords, the tune comes a hair before its accompaniment, and a jazz soloist leans back behind the beat. Mountain King creeps off and ends up running, and the Blue Danube has Vienna's early second beat. Drums hold everyone together, a drum machine most of all. No two rounds are quite the same.
+Nobody great plays like a clock, and nobody great wobbles either. Alone, the players hold the beat nearly flat, slow a little into the end of a line and are back in tempo with the next note. As soon as somebody drums, they keep the beat. The tune comes a hair before its accompaniment, a jazz soloist leans back, and the band in the Blue Danube plays Vienna's early second beat. Each line swells toward its highest note and fades as it comes to rest. The shape comes from 22 pianists playing Mozart and Schubert in the [Vienna 4x22 corpus](https://github.com/CPJKU/vienna4x22) (Werner Goebl, CC BY 4.0), at about half their strength.
 
 ## By day, and on a phone
 
