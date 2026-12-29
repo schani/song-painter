@@ -73,6 +73,7 @@ function play(from, sure) {
 	}
 	tuning = 0
 	if (head < loop[0] || head >= loop[1]) head = loop[0]
+	for (const st of cast()) if (!TAKES[playerOf(st.i)]) for (const n of st.notes) if (n.st >= head && (n.st - head) * spb() < 0.2 && !(n.hush && st.i === 'chip')) getSample(keyFor(st, n, song.key)) // before the clock starts, so the first notes are not late
 	playing = true; jumpTo = null
 	const now = g.ctx.currentTime + 0.09, slowly = 1.03 * spb(), first = head < 0.01 && !loop[0] ? cast().filter((s) => ['tune', 'fancy'].includes(s.b) && s.lanes[0]?.t0 === 0) : [], t = now + (first.length ? G.upbeat * slowly : 0)
 	g.bus.gain.cancelScheduledValues(0); g.bus.gain.setValueAtTime(0.62, now - 0.04)
@@ -146,7 +147,8 @@ function audition(st, notes) {
 let warming = 0
 function warm() {
 	const keys = new Set()
-	for (const st of strokes) if (TAKES[st.i]) load(st.i); else for (const n of st.notes) if (!(n.hush && st.i === 'chip')) keys.add(keyFor(st, n, song.key))
+	for (const st of strokes) { load(st.i); if (!TAKES[playerOf(st.i)]) for (const n of st.notes) if (!(n.hush && st.i === 'chip')) keys.add(keyFor(st, n, song.key)) } // a player whose recording got lost is asked for again, and has a stand-in until then
+	if (samples.size > 60) for (const k of samples.keys()) if (!keys.has(k)) samples.delete(k) // half a megabyte each, or a whole one
 	const todo = [...keys].filter((k) => !samples.has(k)); clearTimeout(warming)
 	const go = () => { const t = performance.now(); while (todo.length && performance.now() - t < 9) getSample(todo.shift()); if (todo.length) warming = setTimeout(go, 12) }
 	warming = setTimeout(go, 30)

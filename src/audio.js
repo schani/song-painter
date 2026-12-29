@@ -41,7 +41,7 @@ function takeFor(id, m, v, sec, luck, role) {
 	list.forEach((z, k) => { const far = (z.m && m ? Math.abs(z.m - m) : 0) + hash(luck * 4294967296, k) * (loose + 0.01); if (far < least) { least = far; best = z } })
 	return best
 }
-const samples = new Map() // computed sounds
+const samples = new Map() // computed sounds; warm() drops those of earlier drawings
 const keyFor = (st, n, shift) => { const id = playerOf(st.i); return KIT[id] ? `${id}/${n.r}` : `${id}/${st.b}/${Math.round(n.m + shift)}/${id === 'chip' && n.arp ? n.arp.join('.') : ''}` }
 function getSample(key) {
 	let s = samples.get(key)
@@ -49,7 +49,6 @@ function getSample(key) {
 		const raw = computeSample(key), b = new AudioBuffer({ numberOfChannels: raw.ch.length, length: raw.ch[0].length, sampleRate: SR })
 		raw.ch.forEach((c, i) => b.copyToChannel(c, i))
 		s = { b, loop: raw.loop, root: raw.root }
-		if (samples.size > 160) for (const k of [...samples.keys()].slice(0, 40)) samples.delete(k)
 		samples.set(key, s)
 	}
 	return s
