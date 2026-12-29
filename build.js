@@ -24,7 +24,7 @@ function ascii(bytes) {
 const strips = players.map((id) => `<script type="text/plain" id="rec-${id}">${ascii(fs.readFileSync(at('sound', id + '.mp3')))}</script>`).join('\n')
 
 // Shader text loses its comments and spaces here; everything else goes through esbuild.
-const glsl = (t) => t.replace(/`[^`]*`/g, (l) => (l.includes('void main') || l.includes(' uHi') || l.includes('vec4 ') ? l.replace(/\/\/[^\n]*/g, '').replace(/\n\s*/g, '\n').replace(/ *([*\/=<>,;(){}?:&|]) */g, '$1') : l))
+const glsl = (t) => t.replace(/`[^`]*`/g, (l) => (l.includes('void main') || l.includes('uHi') || l.includes('vec4 ') ? l.replace(/\/\/[^\n]*/g, '').replace(/\n\s*/g, '\n').replace(/ *([*\/=<>,;(){}?:&|]) */g, '$1') : l))
 const parts = ['core', 'feel', 'songs', 'synth', 'sid', 'audio', 'starts', 'versions', 'play', 'worlds', 'gl', 'draw', 'app']
 const js = `const TITLES=${JSON.stringify(titles)}\nconst TAKES=${JSON.stringify(takes)}\n\n` + parts.map((p) => (!test && /gl|worlds/.test(p) ? glsl(read('src', p + '.js')) : read('src', p + '.js'))).join('\n')
 const hook = test ? '\n' + read('tools', 'hook.js') : ''
