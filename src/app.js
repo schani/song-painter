@@ -278,7 +278,7 @@ new ResizeObserver(layout).observe($('stage'))
 setInterval(() => { if (readColours()) { bare = true; pictures(); showSong(); dirty() } }, 700)
 still.addEventListener?.('change', dirty)
 
-parsed.then(async () => { for (const b of BRUSHES) await load(brush[b.id].i) }) // the players the brushes start with
+parsed.then(async () => { await Promise.all(strokes.map((s) => load(s.i))); for (const b of BRUSHES) await load(brush[b.id].i) }) // the song's players first, then those the brushes start with
 readColours(); setUpPaint(); layout(); pictures()
 let saved = null; try { saved = localStorage.getItem('ode-to-joy') } catch { /* no storage here */ }
 try { if (!saved) throw 0; restore(saved) } catch { Object.assign(song, { tune: 'ode', mood: 'sunny', beat: 'straight', bpm: 126, key: 0 }); G = makeSong(song); strokes = drawStart(STARTS[0], 40); recompile(); showSong(); showBrush(); fixLoop() }

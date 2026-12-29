@@ -1,6 +1,7 @@
-// node build.js         → dist/index.html, the page as it is published: one file that needs nothing else
+// node build.js         → dist/index.html, the whole page in one file that needs nothing else
+//                         dist/web, the page as it is published: it fetches recordings and painted titles when they are first needed
 // node build.js --test  → dist/test.html, the same page unminified, with its insides on window.T for the tools
-const fs = require('fs'), path = require('path'), { transformSync } = require('esbuild')
+const fs = require('fs'), path = require('path'), { createHash } = require('crypto'), { transformSync } = require('esbuild')
 const at = (...p) => path.join(__dirname, ...p), read = (...p) => fs.readFileSync(at(...p), 'utf8'), test = process.argv.includes('--test')
 const LIMIT = 4194304 // the page is also published as an Amp artifact, which may not be larger than 4 MB
 
@@ -21,7 +22,10 @@ function ascii(bytes) {
 	if (n) { out.push(ABC[b % 91]); if (n > 7 || b > 90) out.push(ABC[(b / 91) | 0]) }
 	return out.join('')
 }
-const strips = players.map((id) => `<script type="text/plain" id="rec-${id}">${ascii(fs.readFileSync(at('sound', id + '.mp3')))}</script>`).join('\n')
+const strip = (id) => fs.readFileSync(at('sound', id + '.mp3'))
+const strips = () => players.map((id) => `<script type="text/plain" id="rec-${id}">${ascii(strip(id))}</script>`).join('\n')
+// Files beside the published page. A changed file gets a new name, so a browser never mixes an old one with a new page.
+const beside = (dir, f) => { const bytes = fs.readFileSync(at(dir, f)), { name, ext } = path.parse(f); return { bytes, url: `${dir}/${name}-${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}${ext}` } }
 
 // Shader text loses its comments and spaces here; everything else goes through esbuild.
 const glsl = (t) => t.replace(/`[^`]*`/g, (l) => (l.includes('void main') || l.includes('uHi') || l.includes('vec4 ') ? l.replace(/\/\/[^\n]*/g, '').replace(/\n\s*/g, '\n').replace(/ *([*\/=<>,;(){}?:&|]) */g, '$1') : l))
@@ -32,8 +36,16 @@ const whole = `'use strict';(()=>{\n${js}${hook}\n})()`, minify = (text, loader)
 
 const html = read('src', 'page.html')
 	.replace('/*STYLE*/', () => minify(read('src', 'style.css').replace('/*PLAYERS*/', 'PLAYERS'), 'css').replace('PLAYERS', () => image('players.avif')))
-	.replace('/*SCRIPT*/', () => minify(whole, 'js')).replace('<!--STRIPS-->', () => strips)
+	.replace('/*SCRIPT*/', () => minify(whole, 'js'))
 new Function(js) // stops the build on a syntax error or a clashing name
-const out = at('dist', test ? 'test.html' : 'index.html'), size = Buffer.byteLength(html)
-fs.mkdirSync(at('dist'), { recursive: true }); fs.writeFileSync(out, html)
-console.log(path.relative(process.cwd(), out), (size / 1024).toFixed(0) + ' KB', test || size <= LIMIT ? '' : 'larger than an Amp artifact may be')
+function write(out, page) {
+	const size = Buffer.byteLength(page); fs.writeFileSync(out, page)
+	console.log(path.relative(process.cwd(), out), (size / 1024).toFixed(0) + ' KB', test || size <= LIMIT ? '' : 'larger than an Amp artifact may be')
+}
+fs.mkdirSync(at('dist'), { recursive: true }); write(at('dist', test ? 'test.html' : 'index.html'), html.replace('<!--STRIPS-->', strips))
+if (!test) { // the opening song's title stays in the page, so it is there from the start
+	const web = at('dist', 'web'), sounds = players.map((id) => [id, beside('sound', id + '.mp3')]), words = Object.keys(titles).filter((id) => id !== 'ode').map((id) => [id, beside('art', `title-${id}.avif`)])
+	fs.rmSync(web, { recursive: true, force: true }); for (const dir of ['sound', 'art']) fs.mkdirSync(path.join(web, dir), { recursive: true })
+	for (const [, { url, bytes }] of [...sounds, ...words]) fs.writeFileSync(path.join(web, url), bytes)
+	write(path.join(web, 'index.html'), words.reduce((page, [id, { url }]) => page.replaceAll(titles[id], url), html).replace('<!--STRIPS-->', sounds.map(([id, { url }]) => `<script type="text/plain" id="rec-${id}" src="${url}"></script>`).join('\n')))
+}

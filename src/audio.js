@@ -1,6 +1,6 @@
 // ---- sound: recordings and computed sounds → notes → room → speakers ----
 // Each recorded player is one strip of sound holding all its notes (TAKES says where each one is), decoded when first
-// needed. strips: undefined not ready, null cannot be decoded here, so a computed player stands in.
+// needed. strips: undefined not ready, null cannot be had or decoded here, so a computed player stands in.
 const strips = new Map(), loads = new Map()
 const parsed = new Promise((ok) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', ok) : ok()))
 // The strips are stored as printable text, two characters for 13 or 14 bits (basE91); build.js writes them.
@@ -18,12 +18,13 @@ function unpack(text) {
 function load(id) {
 	if (!TAKES[id]) return Promise.resolve()
 	if (!loads.has(id)) loads.set(id, parsed.then(async () => {
-		const el = document.getElementById('rec-' + id), bytes = unpack(el.textContent); el.remove()
-		const b = await new OfflineAudioContext(1, 1, SR).decodeAudioData(bytes.buffer), d = b.getChannelData(0)
+		const el = document.getElementById('rec-' + id), far = el.src && await fetch(el.src); if (far && !far.ok) throw new Error(far.status + ' for ' + id) // the published page keeps its strips beside it
+		const bytes = far ? await far.arrayBuffer() : unpack(el.textContent).buffer; el.remove()
+		const b = await new OfflineAudioContext(1, 1, SR).decodeAudioData(bytes), d = b.getChannelData(0)
 		let at = d.findIndex((v) => Math.abs(v) > 0.2); while (Math.abs(d[at + 1]) > Math.abs(d[at])) at++
 		if (at < 0 || at > 0.1 * SR) throw new Error('no start mark in ' + id)
 		strips.set(id, { b, shift: (at - 1000) / SR }) // browsers disagree by a few milliseconds on where an MP3 begins
-	}).catch((e) => { console.warn(e); strips.set(id, null) }))
+	}).catch((e) => { console.warn(e); strips.set(id, null); if (document.getElementById('rec-' + id)) setTimeout(() => loads.delete(id), 5000) })) // lost on the way: the stand-in plays, and whoever asks later tries again
 	return loads.get(id)
 }
 const ready = (id) => !TAKES[id] || strips.has(id)

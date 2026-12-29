@@ -60,11 +60,11 @@ The idea comes from [Piers Cowburn's city toy](https://typo.toys/city), where a 
 
 ```sh
 npm install
-npm run build   # writes dist/index.html, one file that needs nothing else
+npm run build   # writes dist/index.html, one file that needs nothing else, and dist/web, the published page
 npm test        # checks every song, every version and a few hundred shuffles
 ```
 
-Open `dist/index.html` in a browser. A push to `main` tests, builds and publishes the page.
+Open `dist/index.html` in a browser. A push to `main` tests, builds and publishes `dist/web`, which fetches each player's recordings only when a song first needs them. A visitor downloads about 1.8 MB before the opening song plays, instead of 3 MB for all players.
 
 To add a song, add its notes to [`songs.js`](src/songs.js), a world to [`worlds.js`](src/worlds.js), a title picture to [`art/`](art) and at least six versions, one of them for the 8-bit player, to the end of [`versions.js`](src/versions.js). The tools that made the sounds, the art and these pictures are in [`tools/`](tools).
 
