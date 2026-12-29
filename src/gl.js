@@ -172,7 +172,6 @@ void main() {
 	glow: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aCol; out vec2 vP; flat out vec3 vC; ${PLACE}
 void main() { vP = corner() * 2. - 1.; vC = aCol.rgb * aCol.a; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
 	`in vec2 vP; flat in vec3 vC; out vec4 o; void main() { float d = dot(vP, vP); if (d > 1.) discard; float f = 1. - d; o = vec4(vC * f * f * f, 1); }`],
-	copy: ['rect', `uniform sampler2D uA, uB, uF; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; void main() { ivec2 i = ivec2(gl_FragCoord.xy); o0 = texelFetch(uA, i, 0); o1 = texelFetch(uB, i, 0); o2 = texelFetch(uF, i, 0); }`],
 	light: ['rect', `uniform sampler2D uA, uB, uGlow; ${PULL}uniform vec4 uHead, uGrid, uPanel; uniform vec3 uHeadC, uLamp; uniform float uAmb, uNight, uFrame, uBend, uFree; out vec4 o;
 float lum(vec3 c) { return dot(c, vec3(.3, .55, .15)); }
 float h(ivec2 i) { return texelFetch(uB, i, 0).r; }
@@ -277,7 +276,7 @@ function makePainter(canvas) {
 				const name = groundFor(world); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mel); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 1, gl.RED, gl.FLOAT, look.mel)
 				onto('ground'); use(name, { ...all, uScale: layers.ground.w / w, uRect: [0, 0, w, h], ...look, uMel: mel }); rect()
 			},
-			copy(from, to) { onto(to); use('copy', { ...all, uRect: [0, 0, w, h], uA: layers[from].t[0], uB: layers[from].t[1], uF: layers[from].t[2] }); rect() },
+			copy(from, to) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layers[from].fb); gl.activeTexture(gl.TEXTURE0); layers[to].t.forEach((t, i) => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, pw, ph) }) },
 			// path in pixels; r the brush's reach up and down, k its reach sideways as a share of that
 			stroke(to, path, r, k, look, within) {
 				const list = []; let s = 0, was = null
