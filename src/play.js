@@ -12,7 +12,7 @@ const byId = Object.fromEntries(BRUSHES.map((b) => [b.id, b]))
 function prepare(st, born = 0) {
 	const old = st.notes ? new Map(st.notes.map((n) => [n.key, n.born])) : null
 	st.id ||= nextId++
-	st.lanes = lanesOf(st, G); st.notes = compile(st, G)
+	st.lanes = lanesOf(st, G); st.notes = compile(st, G, st.lanes)
 	for (const n of st.notes) { n.st = swingTime(G, n.t); n.end = swingTime(G, n.t + n.d); n.born = (born && old?.get(n.key)) ?? born }
 	st.notes.sort((a, b) => a.st - b.st)
 	if (born) st.live = born + 320

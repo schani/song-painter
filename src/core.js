@@ -564,9 +564,9 @@ const BRUSHES = [
 	{ id: 'drums', name: 'Drums', hint: 'Paint low for the big drum, high for cymbals, fat for everything.', styles: ['March', 'Rock', 'Disco', 'Jazz', 'Latin', 'Hip hop'], inst: 'band', z: 4, y: 56 }
 ]
 
-function compile(stroke, G) {
+function compile(stroke, G, lanes = lanesOf(stroke, G)) {
 	const out = [], seen = new Map(), gen = GEN[stroke.b]
-	for (const L of lanesOf(stroke, G)) {
+	for (const L of lanes) {
 		const R = (x) => hash(stroke.seed, x, L.i)
 		gen(L, G, stroke.s, R, (t, d, m, v, deco) => {
 			if (m == null || t < -0.001 || t >= G.T - 0.001) return null

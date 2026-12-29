@@ -99,7 +99,9 @@ function dress(st, G, key, R, bands = [EVERYONE], kits = KITS.map((k) => k.id)) 
 function grind(a, b, G) {
 	let sum = 0
 	for (const x of a) for (const y of b) {
-		const t = Math.max(x.t, y.t), o = Math.min(x.t + x.d, y.t + y.d) - t, iv = mod(x.m - y.m, 12); if (o < 0.75 || (iv !== 1 && iv !== 11)) continue
+		if (x.t + x.d - y.t < 0.75) break // notes come in order, so the rest begin later still
+		const t = Math.max(x.t, y.t), o = Math.min(x.t + x.d, y.t + y.d) - t; if (o < 0.75) continue
+		const iv = mod(x.m - y.m, 12); if (iv !== 1 && iv !== 11) continue
 		const { tones } = G.at(t); if (!tones.includes(x.m) || !tones.includes(y.m)) sum += o
 	}
 	return sum
