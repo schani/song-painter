@@ -57,8 +57,8 @@ function makeRoom(ctx) {
 	const sr = ctx.sampleRate, len = Math.floor(2.3 * sr), ir = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: sr }) // must match the device
 	for (let c = 0; c < 2; c++) {
 		const d = ir.getChannelData(c), R = rand(91 + c)
-		let l = 0
-		for (let i = 0; i < len; i++) { const t = i / sr, a = 0.75 * Math.exp(-t * 1.1) + 0.06; l += a * ((R() * 2 - 1) - l); d[i] = t < 0.012 ? 0 : l * Math.exp(-t / 0.42) * Math.min(1, (t - 0.012) / 0.02) }
+		let l = 0, a = 0.75, e = 1; const dull = Math.exp(-1.1 / sr), fade = Math.exp(-1 / 0.42 / sr)
+		for (let i = 0; i < len; i++) { const t = i / sr; l += (a + 0.06) * ((R() * 2 - 1) - l); d[i] = t < 0.012 ? 0 : l * e * Math.min(1, (t - 0.012) / 0.02); a *= dull; e *= fade }
 		for (const [at, g] of [[0.017, 0.5], [0.029, 0.4], [0.043, 0.32], [0.061, 0.22]]) d[Math.floor((at + c * 0.0037) * sr)] += g * 0.35
 	}
 	const v = ctx.createConvolver(); v.buffer = ir; return v
