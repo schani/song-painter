@@ -261,7 +261,7 @@ function makePainter(canvas) {
 	function view(w, h, scale, moves) {
 		const pw = Math.max(2, Math.round(w * scale)), ph = Math.max(2, Math.round(h * scale)), paint = [gl.RGBA8, gl.RGBA16F], strokes = [...paint, gl.RGBA8], part = (n, d, f, depth) => target(Math.ceil(n / d), Math.ceil(ph / d), f, depth), soft = moves ? 1.5 : 1
 		const layers = { ground: part(pw, soft, paint), base: part(pw, 1, strokes), top: part(pw, 1, paint), at: part(pw, 1, [gl.RGBA16F], true), glow: part(pw, 4 * Math.max(1, scale / 2), [gl.RGBA16F]) }
-		if (moves) { layers.wet = part(pw, 1, strokes); for (const k of ['sim', 'sim2', 'pull']) layers[k] = target(Math.ceil(w / 4), Math.ceil(h / 4), [gl.RGBA16F]) }
+		if (moves) { layers.wet = part(pw, 1, strokes); for (const k of ['sim', 'sim2', 'pull']) layers[k] = target(Math.ceil(w / 4), Math.ceil(h / 4), [gl.RGBA16F]) } else layers.out = part(pw, 1, [gl.RGBA8])
 		const all = { uSize: [w, h], uScale: scale }, pull = { uPull: (moves ? layers.pull : calm).t[0] }
 		const onto = (name, blend) => { const L = layers[name]; gl.bindFramebuffer(gl.FRAMEBUFFER, L ? L.fb : null); gl.viewport(0, 0, L ? L.w : pw, L ? L.h : ph); gl.disable(gl.DEPTH_TEST); if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA) } else gl.disable(gl.BLEND) }
 		const wipe = (name) => { onto(name); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
@@ -301,9 +301,10 @@ function makePainter(canvas) {
 			marks(list, look) { if (!list.length) return; onto('top', 'over'); use('mark', { ...all, ...pull, uPad: 1.5, uMode: 0, uSolid: 1, uOwn: 0.5, ...look }); (list instanceof Float32Array ? kept : marks)(list) }, // notes that stay put come as a Float32Array and are sent only once
 			light(look, glow = []) {
 				wipe('glow'); if (glow.length) { onto('glow', 'add'); use('glow', all); lights(glow) }
-				onto(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
+				wipe(moves ? null : 'out')
 				use('light', { ...all, ...pull, uRect: [0, 0, w, h], uA: layers.top.t[0], uB: layers.top.t[1], uGlow: layers.glow.t[0], ...look }); rect()
 			},
+			show(x, y) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layers.out.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, pw, ph, x, y, x + pw, y + ph, gl.COLOR_BUFFER_BIT, gl.NEAREST) }, // puts a small picture somewhere on the big canvas
 			shine(list, sparks, night, look) { for (const [L, m] of [[list, 1], [sparks, 2]]) if (L.length) { onto(null, night ? 'add' : 'over'); use('mark', { ...all, ...pull, ...look, uFree: m === 1 ? look.uFree : 0, uPad: m === 1 ? 9 : 0, uMode: m, uSolid: night ? 0 : 1 }); marks(L) } }
 		}
 	}

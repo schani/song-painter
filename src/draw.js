@@ -118,14 +118,21 @@ const css = (c) => `rgb(${c.map((x) => Math.round(x * 255))})`
 function dusk(c, tune, mood, x, y, w, h) { // the sky without WebGL
 	const k = c.createLinearGradient(0, y, 0, y + h), s = skyOf(tune, mood); k.addColorStop(0, css(s.uHi)); k.addColorStop(1, css(s.uLo)); c.fillStyle = k; c.fillRect(x, y, w, h)
 }
+let laid = [], spot = [0, 0, 0] // small pictures that lie side by side on the big canvas, and where the next one goes: x, y, height of this row
+function fetchSmall() { for (const [c, x, y, w, h] of laid) c.getContext('2d').drawImage(glc, x, y, w, h, 0, 0, w, h); laid = []; spot = [0, 0, 0] }
+let mini = null // the buffers of the last small picture, for the next one of its size
 // Paints a small picture with the same oils and copies it into another canvas. `plain` draws it without WebGL.
 function picture(out, w, h, g, mood, list, plain, tune = song.tune) {
 	const keep = geo; geo = g; out.width = w * 2; out.height = h * 2
 	if (P) {
-		const v = P.view(w, h, 2); v.ground(tune, mood && { ...ruled(), ...skyOf(tune, mood), mel: contour(), uTime: 40, uBeat: 0 })
+		if (mini?.w !== w || mini.h !== h) { mini?.free(); mini = P.view(w, h, 2) } else mini.wipe('base')
+		const v = mini; v.ground(tune, mood && { ...ruled(), ...skyOf(tune, mood), mel: contour(), uTime: 40, uBeat: 0 })
 		const look = { ...wetness(0, tune), uFinish: mood ? WORLDS[tune].finish || [0, 0, 0, 0] : [0, 0, 0, 0] }, m = typeof list === 'function' ? list(v) : list ? (lay(v, 'base', list), notesOf(list)) : []
 		v.wet('base', look); v.marks(m, look)
-		v.light({ ...lamp(mood || 'sunny'), uFrame: mood ? 1 : 0, uFree: 0 }); out.getContext('2d').drawImage(glc, 0, glc.height - v.ph, v.pw, v.ph, 0, 0, w * 2, h * 2); v.free(); lit = true
+		v.light({ ...lamp(mood || 'sunny'), uFrame: mood ? 1 : 0, uFree: 0 })
+		if (spot[0] + v.pw > glc.width) spot = [0, spot[1] + spot[2], 0]
+		if (spot[1] + v.ph > glc.height) fetchSmall()
+		v.show(spot[0], spot[1]); laid.push([out, spot[0], glc.height - spot[1] - v.ph, v.pw, v.ph]); spot[0] += v.pw; spot[2] = Math.max(spot[2], v.ph); lit = true
 	} else { const c = out.getContext('2d'); c.scale(2, 2); if (mood) dusk(c, tune, mood, 0, 0, w, h); if (plain) plain(c); else for (const s of list || []) flat(c, s, 1) }
 	geo = keep
 }
@@ -173,9 +180,10 @@ function outline(st) {
 
 // Small pictures wait here, by canvas, until frame() has a moment. They borrow the big picture's canvas, so they are painted right before it.
 const small = new Map(), later = (c, go, ready) => { small.set(c, [go, ready]); need() }
-function paintSmall(ms) {
-	const t = performance.now()
-	for (const [c, [go, ready]] of small) { if (ready && !ready()) continue; small.delete(c); if (c.isConnected) go(c); if (performance.now() - t > ms) return }
+function paintSmall() { // as many as make up one picture of the gallery
+	let area = 0
+	for (const [c, [go, ready]] of small) { if (ready && !ready()) continue; small.delete(c); if (c.isConnected) { go(c); area += c.width * c.height } if (area > 7e4) return fetchSmall() }
+	fetchSmall(); mini?.free(); mini = null
 }
 let asked = 0
 const need = () => { if (!asked) asked = requestAnimationFrame(frame) }
@@ -229,8 +237,7 @@ function frame(now) {
 	if (P && !sure) try { if (!(sure = P.ready(song.tune))) return need() } catch { P = V = null } // the shaders are still being compiled, or do not work here
 	const gap = now - last, busy = small.size || playing || painting || press || stale || bare || lit || sparks.length || flashes.length || pokes.length
 	if (alive() && gap < (busy ? 12 : 30)) return need() // 60 pictures a second at most, and half that at rest
-	if (small.size) { paintSmall(shown ? 12 : 40); if (small.size) { need(); if (!shown) return } }
-	shown = true
+	if (small.size) { paintSmall(); need(); if (!shown) return void (shown = !small.size) } // at the start they come first, then the big picture
 	const dt = clamp(gap, 0, 60) / 1000; last = now; if (paced) lag = Math.max(Math.min(gap / 1000, 0.3), lag * 0.96)
 	if (paced && gap < 3000 && !pinned && V) { // keep up on slow machines: coarser paint first, then less movement
 		slow = Math.max(0, slow + (gap > 400 ? 8 : gap > (playing ? 42 : 62) ? 1 : -0.5)); if (slow > 30) { slow = 0; if (quality > 0.5) { quality *= 0.75; layout() } else if (lively) { lively--; bare = true } }
@@ -272,5 +279,5 @@ function frame(now) {
 }
 let begun = false, sure = false, shown = false // the page is on screen, the shaders work, and the first big picture is painted
 function setUpPaint() { begun = true; sure = false; try { P = makePainter(glc) } catch { P = null } }
-glc.addEventListener('webglcontextlost', (e) => { e.preventDefault(); P = V = null; dirty() })
+glc.addEventListener('webglcontextlost', (e) => { e.preventDefault(); P = V = mini = null; dirty() })
 glc.addEventListener('webglcontextrestored', () => { setUpPaint(); layout(); pictures() })

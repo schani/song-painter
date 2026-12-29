@@ -225,7 +225,7 @@ function shelve() { // the song book: every song in front of its own world
 		}, () => (s ? ready(id) : SONGS.every((s) => ready(s.id))))
 	}
 }
-function spread10(c, w, h) { c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'), n = SONGS.length; SONGS.forEach((_, i) => x.drawImage($('songlist').children[i].querySelector('canvas'), (i * w * 2) / n, 0, (w * 2) / n, h * 2, (i * w * 2) / n, 0, (w * 2) / n + 1, h * 2)) } // a slice of every world
+function spread10(c, w, h) { fetchSmall(); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'), n = SONGS.length; SONGS.forEach((_, i) => x.drawImage($('songlist').children[i].querySelector('canvas'), (i * w * 2) / n, 0, (w * 2) / n, h * 2, (i * w * 2) / n, 0, (w * 2) / n + 1, h * 2)) } // a slice of every world
 
 buttons($('brushes'), [...BRUSHES, { id: 'erase', name: 'Eraser' }], (b) => { chosen = null; cur = b.id; hover = null; showBrush(); placePill(); need() }, () => document.createElement('canvas'))
 for (const b of $('brushes').children) b.style.setProperty('--now', `var(--${b.dataset.id})`)
