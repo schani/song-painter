@@ -104,7 +104,8 @@ function grind(a, b, G) {
 	}
 	return sum
 }
-// The tune is handed from player to player and always closes the song; the backing joins in phrase by phrase (8 half bars each).
+// The Tune brush runs from the first bar to the last, handed from player to player; the backing joins in phrase by phrase (8 half bars each).
+// A fancy tune or a free solo only ever comes on top, painted thin and so played softly, so the song can always be recognised.
 function compose(seed, now) {
 	const R = rand(seed), pick = (...list) => any(R, list), some = (lo, hi) => lo + R() * (hi - lo)
 	const mood = any(R, MOODS.filter((m) => m.id !== now.mood)).id, tune = now.tune || 'ode', beat = SONG[tune].of === 3 ? pick('waltz', 'waltz', 'waltz', 'straight') : pick('straight', 'straight', 'swing', 'waltz')
@@ -123,13 +124,16 @@ function compose(seed, now) {
 	const cuts = pick([0, 16, 32], [0, 8, 16, 32], [0, 16, 24, 32], [0, 8, 24, 32], [0, 8, 16, 24, 32]), high = []
 	cuts.slice(1).forEach((to, i) => {
 		const from = cuts[i], p = at(pick(from ? 0 : -12 /* low only before the backing joins */, 0, 12, 12, 12, 24)); for (let u = from; u < to; u += 8) high.push(p)
-		if (from === 16 && to === 24 && R() < 0.4) add('free', 16, some(68, 78), 18, some(76, 90), 20, some(66, 80), 22, some(76, 90), 24, some(68, 80))
-		else add(to === 32 ? 'tune' : pick('tune', 'fancy'), from, p, to, p + 1)
+		add('tune', from, p, to, p + 1)
 	})
 	const layer = (from, one) => { const mid = pick(0, 16, 24); if (mid > from) { one(from, mid); one(mid, 32) } else one(from, 32) }
 	layer(pick(0, 8, 8, 16), (a, b) => add('bass', a, some(40, 46), b, some(40, 46)))
 	layer(pick(0, 0, 8, 8), (a, b) => { if (R() < 0.6) add('chords', a, some(56, 64), b, some(56, 64)); else add('ripple', a, some(58, 72), b, some(58, 76)) })
 	if (R() < 0.8) layer(pick(0, 8, 8, 16), (a, b) => add('drums', a, 57, b, 57))
-	for (const a of [8, 16, 24]) if (R() < 0.7 && strokes.reduce((n, s) => n + s.notes.length, 0) < 900) { const p = any(R, [0, 12, 24].map(at).filter((x) => x !== high[a / 8])); add(pick('partner', 'partner', 'shadow', 'runs', 'ripple'), a, p, a + 8, p + some(-3, 3)) }
+	for (const a of [8, 16, 24]) if (R() < 0.7 && strokes.reduce((n, s) => n + s.notes.length, 0) < 900) {
+		const p = any(R, [0, 12, 24].map(at).filter((x) => x !== high[a / 8])), b = pick('partner', 'partner', 'fancy', 'fancy', 'free', 'shadow', 'runs', 'ripple')
+		add(b, a, p, ...(b === 'free' ? [a + 2, p + some(5, 11), a + 4, p + some(-4, 4), a + 6, p + some(5, 11)] : []), a + 8, p + some(-3, 3))
+		if (b === 'fancy' || b === 'free') { const st = strokes[strokes.length - 1]; st.z = 0; st.notes = compile(st, G) }
+	}
 	return { tune, mood, beat, bpm, key, strokes }
 }
