@@ -9,17 +9,17 @@ const image = (f) => `data:image/${path.extname(f).slice(1)};base64,` + fs.readF
 const titles = Object.fromEntries(fs.readdirSync(at('art')).filter((f) => f.startsWith('title-')).map((f) => [f.slice(6, -5), image(f)]))
 
 // Sound: one MP3 strip per instrument, and a list of where each note sits in it. The strips travel as printable text,
-// 13 or 14 bits in two characters (basE91), a tenth smaller than base64.
+// 13 or 14 bits in two characters (basE91, but with all 94 that a page can hold as they are), a tenth smaller than base64.
 const players = fs.readdirSync(at('sound')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5))
 const takes = Object.fromEntries(players.map((id) => [id, { z: JSON.parse(read('sound', id + '.json')).z.map(({ n, ...z }) => z) }]))
-const ABC = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => !"<&'".includes(c)).join('')
+const ABC = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).filter((c) => c !== '<').join('')
 function ascii(bytes) {
 	let b = 0, n = 0; const out = []
 	for (const x of bytes) {
 		b |= x << n; n += 8
-		if (n > 13) { let v = b & 8191; if (v > 88) { b >>= 13; n -= 13 } else { v = b & 16383; b >>= 14; n -= 14 } out.push(ABC[v % 91], ABC[(v / 91) | 0]) }
+		if (n > 13) { let v = b & 8191; if (v > 643) { b >>= 13; n -= 13 } else { v = b & 16383; b >>= 14; n -= 14 } out.push(ABC[v % 94], ABC[(v / 94) | 0]) }
 	}
-	if (n) { out.push(ABC[b % 91]); if (n > 7 || b > 90) out.push(ABC[(b / 91) | 0]) }
+	if (n) { out.push(ABC[b % 94]); if (n > 7 || b > 93) out.push(ABC[(b / 94) | 0]) }
 	return out.join('')
 }
 const strip = (id) => fs.readFileSync(at('sound', id + '.mp3'))

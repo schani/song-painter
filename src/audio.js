@@ -3,13 +3,13 @@
 // needed. strips: undefined not ready, null cannot be had or decoded here, so a computed player stands in.
 const strips = new Map(), loads = new Map()
 const parsed = new Promise((ok) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', ok) : ok()))
-// The strips are stored as printable text, two characters for 13 or 14 bits (basE91); build.js writes them.
-const DIGIT = new Uint8Array(128); for (let c = 33, d = 0; c < 127; c++) if (!"<&'".includes(String.fromCharCode(c))) DIGIT[c] = d++
+// The strips are stored as printable text, two characters for 13 or 14 bits (basE91 with 94 characters: all but <); build.js writes them.
+const DIGIT = new Uint8Array(128); for (let c = 32, d = 0; c < 127; c++) if (c !== 60) DIGIT[c] = d++
 function unpack(text) {
 	const out = new Uint8Array(Math.ceil((text.length * 7) / 8)); let v = -1, b = 0, n = 0, k = 0
 	for (let i = 0; i < text.length; i++) {
 		const d = DIGIT[text.charCodeAt(i)]; if (v < 0) { v = d; continue }
-		v += d * 91; b |= v << n; n += (v & 8191) > 88 ? 13 : 14; v = -1
+		v += d * 94; b |= v << n; n += (v & 8191) > 643 ? 13 : 14; v = -1
 		while (n > 7) { out[k++] = b & 255; b >>>= 8; n -= 8 }
 	}
 	if (v >= 0) out[k++] = (b | (v << n)) & 255
