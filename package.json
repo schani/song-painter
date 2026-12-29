@@ -1,0 +1,14 @@
+{
+	"name": "song-painter",
+	"private": true,
+	"description": "Paint the orchestration and arrangement of a song",
+	"homepage": "https://schani.github.io/song-painter/",
+	"repository": "github:schani/song-painter",
+	"scripts": {
+		"build": "node build.js",
+		"test": "node --test"
+	},
+	"devDependencies": {
+		"esbuild": "0.28.2"
+	}
+}

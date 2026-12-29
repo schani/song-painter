@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Song painter</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+	<button id="play" aria-pressed="false"><canvas aria-hidden="true"></canvas><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playicon" d="M4.500 2.500v11l9-5.500z"/></svg><span id="playtext" class="sr">Play</span></button>
+	<h1><button id="songs" aria-expanded="false" aria-controls="book"><img id="title" alt="" draggable="false"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>Songs</span></button></h1>
+	<button id="versions" class="tool" aria-expanded="false" aria-controls="gallery"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.500" y="3" width="15" height="6" rx="1.500"/><rect x="2.500" y="11.500" width="6.500" height="5.500" rx="1.500"/><rect x="11.500" y="11.500" width="6" height="5.500" rx="1.500"/></svg>Versions</button>
+	<div id="song">
+		<div class="cells" id="moods" role="group" aria-label="Mood"></div>
+		<div class="cells" id="beats" role="group" aria-label="Beat"></div>
+		<label class="slide"><input id="speed" type="range" min="50" max="190" step="2"><span>Speed <b id="speedtext"></b></span></label>
+		<label class="slide"><input id="pitch" type="range" min="-7" max="7" step="1"><span>Pitch <b id="pitchtext"></b></span></label>
+	</div>
+	<div id="tools">
+		<button id="undo" class="tool" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.500 4 3.500 8l4 4M4 8h8a4.500 4.500 0 0 1 0 9H8"/></svg>Undo</button>
+		<button id="shuffle" class="tool" title="A whole new version: strokes, players, mood, beat, speed and pitch"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dot" d="M7 7h.01M13 7h.01M10 10h.01M7 13h.01M13 13h.01"/></svg>Shuffle</button>
+		<button id="clear" class="tool"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 5.500h13M8 5V3h4v2M5.500 5.500l.8 11.500h7.400l.8-11.500"/></svg>Clear</button>
+		<button id="mute" class="tool" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8z"/><path class="on" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.300 5a7 7 0 0 1 0 10"/><path class="off" d="m13 8 4 4m0-4-4 4"/></svg>Mute</button>
+		<button id="songtoggle" class="tool" aria-expanded="false" aria-controls="song"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h5m4 0h5M3 14h2m4 0h8"/><circle cx="10" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>Mood</button>
+	</div>
+</header>
+<main id="stage">
+	<canvas id="paint" aria-hidden="true"></canvas>
+	<canvas id="score" tabindex="0" role="img" aria-label="The song: time runs left to right, high notes are at the top. Paint to uncover notes. Arrow keys move the brush, Shift with arrow keys paints, Enter dabs."></canvas>
+	<p id="coach">Press Play. Then paint anywhere.</p>
+	<div id="pill" hidden><button id="again">Shuffle</button><button id="remove">Remove</button><button id="done">Done</button></div>
+	<div id="book" class="sheet" role="group" aria-label="Songs" hidden><div id="songlist"></div></div>
+	<div id="gallery" class="sheet" role="group" aria-label="Versions" hidden>
+		<div id="shelf"></div>
+		<p>Nearly every player is a recording of the real thing, cut into short notes for this page. Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Choir: <a href="https://github.com/thepok/epic-choir" target="_blank" rel="noopener">epic-choir</a> by thepok, from <a href="https://doi.org/10.5281/zenodo.1442513" target="_blank" rel="noopener">VocalSet</a> (Wilkins, Seetharaman, Wahl, Pardo 2018), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Given freely (CC0): orchestra, organ, harpsichord, harp and percussion by Versilian Studios and Ivy Audio; drum kit by Versilian Studios and Karoryfer Samples; double bass by Karoryfer Samples; guitar by Meta; accordion by Jeff Stauffer for FreePats; drum machine by Michael Fischer; music box, whistling, cats and pans by moodyfingers, HOrvi64, Kinoton, peridactyloptrix, HenKonen, ryancacophony, soundjoao and others on Freesound. The 8-bit and Synth players are computed.</p>
+	</div>
+</main>
+<footer>
+	<div id="brushes" class="cells" role="group" aria-label="Brush"></div>
+	<div id="options">
+		<div id="how">
+			<div class="chips" id="styles" role="group" aria-label="Style"></div>
+			<div id="sizes" role="group" aria-label="Brush size"></div>
+			<p id="hint"></p>
+		</div>
+		<div id="players"><div class="cells" id="insts" role="group" aria-label="Played by"></div><div class="cells" id="kits" role="group" aria-label="Played by"></div></div>
+	</div>
+</footer>
+<p id="say" class="sr" aria-live="polite"></p>
+<script>/*SCRIPT*/</script>
+<!--STRIPS-->
+</body>
+</html>
