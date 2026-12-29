@@ -215,7 +215,7 @@ function shelve() { // the song book: every song in front of its own world
 		return a
 	})
 	for (const b of $('songlist').children) b.firstChild.removeAttribute('aria-hidden')
-	pressed($('songlist'), song.tune); const w = 240, h = 96, ready = (id) => !P || P.ready(id); for (const s of SONGS) ready(s.id) // the browser prepares all grounds side by side
+	pressed($('songlist'), song.tune); const w = 240, h = 96, ready = (id) => !P || P.ready(id)
 	for (const b of $('songlist').children) {
 		const id = b.dataset.id, s = SONG[id]
 		later(b.querySelector('canvas'), (c) => {

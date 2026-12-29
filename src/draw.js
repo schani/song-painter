@@ -181,8 +181,12 @@ function outline(st) {
 // Small pictures wait here, by canvas, until frame() has a moment. They borrow the big picture's canvas, so they are painted right before it.
 const small = new Map(), later = (c, go, ready) => { small.set(c, [go, ready]); need() }
 function paintSmall() { // as many as make up one picture of the gallery
-	let area = 0
-	for (const [c, [go, ready]] of small) { if (ready && !ready()) continue; small.delete(c); if (c.isConnected) { go(c); area += c.width * c.height } if (area > 7e4) return fetchSmall() }
+	let area = 0, late = 0
+	for (const [c, [go, ready]] of small) {
+		try { if (ready && !ready()) { if (++late > 2) break; continue } } catch { small.delete(c); continue } // asking starts a ground, and a few at a time are enough; one that does not work here stays blank
+		small.delete(c)
+		if (c.isConnected) { go(c); area += c.width * c.height } if (area > 7e4) return fetchSmall()
+	}
 	fetchSmall(); mini?.free(); mini = null
 }
 let asked = 0
