@@ -64,3 +64,7 @@ To add a song, add its notes to [`songs.js`](src/songs.js), a world to [`worlds.
 ## Credits
 
 The piano is the [Salamander Grand](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm (CC BY 3.0), and the choir is [epic-choir](https://github.com/thepok/epic-choir) by thepok, from VocalSet (CC BY 4.0). All other recordings are CC0. [CREDITS.md](CREDITS.md) lists every source.
+
+## License
+
+[MIT](LICENSE), except for the recordings in [`sound/`](sound). They keep the licenses listed in [CREDITS.md](CREDITS.md).

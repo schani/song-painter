@@ -1,6 +1,7 @@
 {
 	"name": "song-painter",
 	"private": true,
+	"license": "MIT",
 	"description": "Paint the orchestration and arrangement of a song",
 	"homepage": "https://schani.github.io/song-painter/",
 	"repository": "github:schani/song-painter",
