@@ -11,12 +11,13 @@ float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32)
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 `
-const PLACE = `vec4 place(vec2 p) { return vec4(p.x / uSize.x * 2. - 1., 1. - p.y / uSize.y * 2., 0, 1); }
+const PLACE = `vec2 corner() { return vec2(gl_VertexID & 1, gl_VertexID >> 1 & 1); }
+vec4 place(vec2 p) { return vec4(p.x / uSize.x * 2. - 1., 1. - p.y / uSize.y * 2., 0, 1); }
 `
 const SLOPE = `uniform sampler2D uSim; uniform vec2 uCell; vec2 slope(vec2 q) { vec2 x = vec2(uCell.x, 0), y = vec2(0, uCell.y); return vec2(textureLod(uSim, q + x, 0.).r - textureLod(uSim, q - x, 0.).r, textureLod(uSim, q + y, 0.).r - textureLod(uSim, q - y, 0.).r); }
 `
 const SHADERS = {
-	rect: [`uniform vec4 uRect; ${PLACE} void main() { gl_Position = place(uRect.xy + vec2(gl_VertexID & 1, gl_VertexID >> 1) * uRect.zw); }`],
+	rect: [`uniform vec4 uRect; ${PLACE} void main() { gl_Position = place(uRect.xy + corner() * uRect.zw); }`],
 	// The ground of one world, between the frayed edges of its panels, scored by bar lines and marked where the hidden tune sleeps.
 	ground: ['rect', `uniform vec4 uGrid, uPanel; uniform vec2 uPitch; uniform sampler2D uMel; uniform vec3 uHi, uLo, uAcc, uInk; uniform float uGloss, uTime, uBeat;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
@@ -56,7 +57,7 @@ void main() {
 }`],
 	// A stroke first becomes coordinates: how far across the brush, how far along, and which way it runs.
 	reach: [`layout(location=0) in vec4 aSeg; layout(location=1) in vec3 aEnds; uniform float uR, uK; out vec2 vP; flat out vec4 vSeg; flat out vec3 vEnds; ${PLACE}
-void main() { vec2 a = aSeg.xy, b = aSeg.zw, d = length(b - a) > 1e-4 ? normalize(b - a) : vec2(1, 0), n = vec2(-d.y, d.x), c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+void main() { vec2 a = aSeg.xy, b = aSeg.zw, d = length(b - a) > 1e-4 ? normalize(b - a) : vec2(1, 0), n = vec2(-d.y, d.x), c = corner();
 	vec2 p = mix(a - d * uR, b + d * uR, c.x) + n * uR * (c.y * 2. - 1.); vP = p; vSeg = aSeg; vEnds = aEnds; gl_Position = place(p * vec2(uK, 1)); }`,
 	`in vec2 vP; flat in vec4 vSeg; flat in vec3 vEnds; uniform float uR, uK; out vec4 o;
 void main() { vec2 a = vSeg.xy, ba = vSeg.zw - a, pa = vP - a; float L = length(ba); vec2 d = L > 1e-4 ? ba / L : vec2(1, 0);
@@ -108,14 +109,14 @@ void main() {
 	vec2 p = spot(); float y = p.y - floor(p.y / uGrid.z) * uGrid.z; o = clamp(s * smoothstep(-2., 9., min(min(p.x, uSize.x - p.x) - uPanel.x, min(y - uPanel.y, uGrid.z - uPanel.z - y))), -30., 30.);
 }`],
 	poke: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aCol; out vec2 vP; flat out vec4 vC; ${PLACE}
-void main() { vP = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vC = aCol; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
+void main() { vP = corner() * 2. - 1.; vC = aCol; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
 	`in vec2 vP; flat in vec4 vC; out vec4 o; void main() { float d = dot(vP, vP); if (d > 1.) discard; o = vC * (1. - d) * (1. - d); }`],
 	// Notes, creatures, sparks and halos are all little shapes with a distance to their edge.
 	mark: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aKind; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aBed; uniform float uPad, uTime, uBend, uFree; uniform vec4 uHead; ${SLOPE}
 out vec2 vP; flat out vec2 vB; flat out vec4 vKind, vCol, vBed; ${PLACE}
 void main() {
 	float dx = aBox.x - aBox.z - uHead.x, near = uFree * uHead.w * step(uHead.y, aBox.y) * step(aBox.y, uHead.z) * exp(-dx * dx / 700.); // notes stir as the playhead comes
-	vec2 size = aBox.zw * aKind.z * vec2(1., 1. + .3 * near), e = size + uPad + aBed.w, p = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * e; float c = cos(aKind.x), s = sin(aKind.x);
+	vec2 size = aBox.zw * aKind.z * vec2(1., 1. + .3 * near), e = size + uPad + aBed.w, p = (corner() * 2. - 1.) * e; float c = cos(aKind.x), s = sin(aKind.x);
 	vP = p; vB = size; vKind = aKind; vCol = aCol; vBed = aBed; vec2 q = aBox.xy + vec2(p.x * c - p.y * s, p.x * s + p.y * c), at = vec2(q.x, uSize.y - aBox.y) / uSize;
 	q += uFree * (vec2(-1, 1) * (textureLod(uSim, at, 0.).ba * .8 + slope(at) * uBend * 2.4) + vec2(0, .9 * sin(uTime * 1.6 + q.x * .04)));
 	gl_Position = place(q); }`,
@@ -165,7 +166,7 @@ void main() {
 	}
 }`],
 	glow: [`layout(location=0) in vec4 aBox; layout(location=1) in vec4 aCol; out vec2 vP; flat out vec3 vC; ${PLACE}
-void main() { vP = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vC = aCol.rgb * aCol.a; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
+void main() { vP = corner() * 2. - 1.; vC = aCol.rgb * aCol.a; gl_Position = place(aBox.xy + vP * aBox.zw); }`,
 	`in vec2 vP; flat in vec3 vC; out vec4 o; void main() { float d = dot(vP, vP); if (d > 1.) discard; float f = 1. - d; o = vec4(vC * f * f * f, 1); }`],
 	copy: ['rect', `uniform sampler2D uA, uB, uF; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; void main() { ivec2 i = ivec2(gl_FragCoord.xy); o0 = texelFetch(uA, i, 0); o1 = texelFetch(uB, i, 0); o2 = texelFetch(uF, i, 0); }`],
 	light: ['rect', `uniform sampler2D uA, uB, uGlow; ${SLOPE}uniform vec4 uHead, uGrid, uPanel; uniform vec3 uHeadC, uLamp; uniform float uAmb, uNight, uFrame, uBend, uFree; out vec4 o;
@@ -236,13 +237,20 @@ function makePainter(canvas) {
 		return { fb, t, w, h, free() { gl.deleteFramebuffer(fb); t.forEach((x) => gl.deleteTexture(x)); if (rb) gl.deleteRenderbuffer(rb) } }
 	}
 	const plain = gl.createVertexArray()
-	const instanced = (...sizes) => { // one vertex array per kind of instance
-		const vao = gl.createVertexArray(), b = gl.createBuffer(), stride = sizes.reduce((x, y) => x + y) * 4
-		gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); let at = 0
-		sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at); gl.vertexAttribDivisor(i, 1); at += n * 4 })
-		return (list) => { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, list instanceof Float32Array ? list : new Float32Array(list), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (list.length * 4) / stride) }
+	// Every little shape is four corners with the same numbers. One draw call for all of them is many times quicker than one instance each.
+	const order = gl.createBuffer(); let room = 0
+	const shapes = (...sizes) => { // one vertex array per kind of shape
+		const vao = gl.createVertexArray(), b = gl.createBuffer(), n = sizes.reduce((x, y) => x + y); let at = 0, was = null
+		gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order)
+		sizes.forEach((k, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, gl.FLOAT, false, n * 4, at); at += k * 4 })
+		return (list) => {
+			const many = list.length / n; gl.bindVertexArray(vao)
+			if (many > room) { room = many * 2; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from({ length: room * 6 }, (_, i) => ((i / 6) | 0) * 4 + [0, 1, 2, 2, 1, 3][i % 6]), gl.STATIC_DRAW) }
+			if (list !== was) { const all = new Float32Array(list.length * 4); for (let i = 0, k = 0; i < list.length; i += n) for (let c = 0; c < 4; c++) for (let j = 0; j < n; j++) all[k++] = list[i + j]; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW); was = list }
+			gl.drawElements(gl.TRIANGLES, many * 6, gl.UNSIGNED_INT, 0)
+		}
 	}
-	const segments = instanced(4, 3), marks = instanced(4, 4, 4, 4), lights = instanced(4, 4)
+	const segments = shapes(4, 3), marks = shapes(4, 4, 4, 4), kept = shapes(4, 4, 4, 4), lights = shapes(4, 4)
 	const rect = () => { gl.bindVertexArray(plain); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) }
 	const mel = texture(1024, 1, gl.R32F), calm = target(1, 1, [gl.RGBA16F])
 	const groundFor = (world) => { const name = 'ground-' + world; if (!programs[name]) build(name, 'rect', SHADERS.ground[1].replace('/*WORLD*/', () => WORLDS[world].ground)); return name }
@@ -285,7 +293,7 @@ function makePainter(canvas) {
 				for (let i = 0; i < steps; i++) { onto('sim2'); use('ripple', { ...all, uScale: layers.sim.w / w, uRect: [0, 0, w, h], uSim: layers.sim.t[0], ...look }); rect(); [layers.sim, layers.sim2] = [layers.sim2, layers.sim] }
 			},
 			wet(from, look) { const g = layers.ground.t, a = layers[from].t; onto('top'); use('wet', { ...all, ...wave(), uRect: [0, 0, w, h], uG0: g[0], uG1: g[1], uA: a[0], uB: a[1], uF: a[2], ...look }); rect() },
-			marks(list, look) { if (!list.length) return; onto('top', 'over'); use('mark', { ...all, ...wave(), uPad: 1.5, uMode: 0, uSolid: 1, uOwn: 0.5, ...look }); marks(list) },
+			marks(list, look) { if (!list.length) return; onto('top', 'over'); use('mark', { ...all, ...wave(), uPad: 1.5, uMode: 0, uSolid: 1, uOwn: 0.5, ...look }); (list instanceof Float32Array ? kept : marks)(list) }, // notes that stay put come as a Float32Array and are sent only once
 			light(look, glow = []) {
 				wipe('glow'); if (glow.length) { onto('glow', 'add'); use('glow', all); lights(glow) }
 				onto(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
