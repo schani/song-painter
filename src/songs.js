@@ -1,6 +1,6 @@
 // ---- the songs ----
 // Each tune is written as steps of the scale, bar by bar. After a step: b lowers it a semitone (as often as it is written),
-// , and ' move it an octave. Lengths in beats: = ¼, _ ½, : ¾, none 1, . 1½, - 2, ~ 2, -. 3, -- 4. r rests; z: still sounding from the bar before.
+// , and ' move it an octave. Lengths in beats: = ¼, / ⅓, _ ½, : ¾, none 1, . 1½, - 2, ~ 2, -/ 2⅓, -. 3, -: 3½, -- 4. r rests; z: still sounding from the bar before.
 // of: beats in half a bar (3 for waltzes and 6/8). home: the mood the song was written in, with its own chords, one per half bar or per quarter.
 // pick: notes sung before the first bar. key: how far from D its composer wrote it.
 const again = (n, s) => Array(n).fill(s).join(' ')
@@ -35,6 +35,13 @@ const SONGS = [
 		id: 'elise', name: 'Für Elise', by: 'Beethoven, 1810', of: 3, home: 'sad', pick: '5_ 5b_',
 		tune: ELISE + '1- 5_ 5b_|' + ELISE + '1 r_ 2_ 3_ 4_|5. 7,_ 6_ 5_ 4. 6,_ 5_ 4_|3. 5,_ 4_ 3_ 2 r_ 5,_ 5_ r_|r_ 5_ 5\'_ r_ r_ 5b_ 5_ r_ r_ 5b_ 5_ r_|r_ 5b_ 5_ r_ r_ 5b_ 5_ 5b_ 5_ 5b_ 5_ 5b_|' + ELISE + '1- 5_ 5b_',
 		chords: '0m 0m 7d 0m 0m 0m 7d 0m 0m 0m 7d 0m 0m 0m 7d 0m 3M 10M 0m 7M 7M 7M 7M 7M 0m 0m 7d 0m 0m 0m 7d 0m'
+	},
+	{
+		// Schubert's first four lines and his closing "Ave Maria", with every note twice as long as he wrote it. The four lines between them are left out, to fit the sheet.
+		id: 'ave', name: 'Ave Maria', by: 'Schubert, 1825', of: 2, home: 'sunny',
+		tune: '1-. 7,_ 1_|3-: 2_|1- r-|2- 1_ 7,_ 6,_ 7,_|1- r 3|3. 2= 1= 7,_ 6,_ 3_ 5b_|3- 3b. 7,_|2. 1_ 7,/ 2/ 3/ 4/ 2/ 7,/|1-. 3_ 2_|2. 7,_ 6,/ 2b/ 3/ 5/ 3/ 2b/|2-/ 6,/ 7,/ 1/ 7,/ 6,/|5,- r-|1-. 7,_ 1_|3-: 2_|1--|r--',
+		words: 'A- ve Ma- ri- * a! Jung- * * frau * mild! Er- hö- re * ei- ner Jung- frau Fle- hen! Aus die- sem Fel- * sen, starr * und wild, soll * mein Ge- bet * zu dir * hin we- * * * * * hen. A- ve Ma- ri- * a!',
+		chords: '0M 9s 0M 7d 9m 9m 2m 7d 0M 0M 0a 9m 6h 11d 8o 8o 9m 9s 7M 9d 7M 2d 7M 7M 0M 9s 0M 7d 0M 0M 0M 0M'
 	},
 	{
 		id: 'king', name: 'Mountain King', by: 'Grieg, 1875', of: 2, home: 'sad', tune: KING + KING + '5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9_ 8b_ 9|5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9 r|' + KING.slice(0, -1),
@@ -73,7 +80,7 @@ const SONGS = [
 	}
 ]
 const SONG = Object.fromEntries(SONGS.map((s) => [s.id, s]))
-const LENGTHS = { '': 1, '=': 0.25, _: 0.5, ':': 0.75, '.': 1.5, '-': 2, '~': 2, '-.': 3, '--': 4 }
+const LENGTHS = { '': 1, '=': 0.25, '/': 1 / 3, _: 0.5, ':': 0.75, '.': 1.5, '-': 2, '~': 2, '-/': 7 / 3, '-.': 3, '-:': 3.5, '--': 4 }
 function readBar(text, q, out) {
 	for (const tok of text.trim().split(/\s+/)) {
 		const [, step, flat, oct, len] = tok.match(/^(\d+|r|z)(b*)([,']*)(.*)$/), d = LENGTHS[len]

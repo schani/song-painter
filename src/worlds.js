@@ -1,4 +1,4 @@
-// ---- ten worlds, one per song ----
+// ---- a world for every song ----
 // Each has four colours by night and by day (far, near, accent, second accent), a living ground, a finish for the strokes,
 // a way the wet paint ripples, and small creatures that live in it. Ode to Joy keeps the skies of its moods.
 // The ground code gets P (pixels from the panel's corner, running on from row to row), v (0 at the top, 1 at the bottom), K (panel height),
@@ -50,6 +50,18 @@ const WORLDS = {
 	float i = floor(s), f = fract(s), k = hash(vec2(i, 3.)), k2 = hash(vec2(i - 1., 3.)); vec3 one = k < .36 ? uHi : k < .66 ? uLo : k < .86 ? uInk : uAcc, was = k2 < .36 ? uHi : k2 < .66 ? uLo : k2 < .86 ? uInk : uAcc;
 	float grain = noise(vec2(s * 9., q.x / 50.)); c = mix(was, one, smoothstep(0., .14, f)) * (.86 + .24 * grain); c = mix(c, uAcc, smoothstep(.16, .06, abs(f - .1)) * .5 * step(.6, hash(vec2(i, 8.))));
 	h = 1.5 * sin(f * 3.14159) + .6 * grain;`
+	},
+	ave: {
+		night: '#1c2f8c #8e1636 #f2b83e #4b2a86', day: '#a9c0f0 #f0a9b4 #f0bc45 #b9a4e0', wave: [0.2, 0.989, 1.2], finish: [0, 0, 0, 1], life: { shape: 14, many: 12, size: [5, 7.5], move: 'burn', tint: [2, 2], glow: 1.5, also: 'ember' },
+		ground: `float w = wide / floor(wide / (112. * max(U, .64)) + .5), n = floor(P.x / w), H = w * .5 - 8. * U, x = (fract(P.x / w) - .5) * w, s = 9. * U + H * 1.48, y1 = P.y - s;
+	float d = y1 > 0. ? abs(x) - H : length(vec2(abs(x) + H * .6, y1)) - H * 1.6, r = length(vec2(x, y1 + H * .1)) / H, grit = noise(P / vec2(34, 3) + n), k, e; d = max(d, P.y - K + 8. * U);
+	if (r < .74) { float a = atan(x, y1 + H * .1) / 6.2832 * 8. + .5, q = fract(a); k = r < .26 ? .9 : hash(vec2(mod(floor(a), 2.) + step(.52, r) * 3., n + 2.)); e = min(min(q, 1. - q) * r * .785, min(abs(r - .52), abs(r - .26))) * H; if (r < .26) e = (.26 - r) * H; e = min(e, (.74 - r) * H); }
+	else { vec2 g = vec2(x + P.y * .62, x - P.y * .62) / (H * .62), f = fract(g); k = hash(floor(g) + n * 7.); f = min(f, 1. - f); e = min(min(f.x, f.y) * H * .5, (r - .74) * H); }
+	float sun = .5 + .8 * noise(vec2((P.x + P.y * .5) / (120. * U) - T * .22, T * .05)) + .3 * B, lead = smoothstep(2.6, 1.2, min(e, -d) / min(1., .3 + .7 * U)); vec3 stone = mix(uHi, uLo, .45) * .3 + .05;
+	if (d < 0.) { c = (k < .36 ? uHi : k < .62 ? uLo : k < .9 ? uInk : uAcc) * (.5 + .44 * sun) * (.8 + .35 * grit); h = .5 + .9 * grit; own = .22 * sun; }
+	else { c = stone * (.75 + .6 * noise(P / vec2(9, 7))); h = 1.6 + 1.2 * noise(P / 5.) - .5 * smoothstep(4., 0., d); lead = 0.; }
+	c = mix(c, stone * .5, lead); h += lead * 2.; own *= 1. - lead;
+	float beam = smoothstep(.5, .85, noise(vec2((P.x + P.y * .55) / (46. * U) - T * .12, 5.))) * (.1 + .14 * v); c = mix(c, uAcc, beam);`
 	},
 	king: {
 		night: '#1a1312 #33201a #ff5a12 #ffc64a', day: '#c9b6a6 #a0846f #f2560a #ffbf3a', wave: [0.16, 0.97, 1.3], finish: [0, 0, 1, 0], life: { shape: 16, many: 8, size: [8, 12], move: 'watch', tint: [3, 3], glow: 0.75, also: 'ember' },
@@ -142,6 +154,11 @@ function herdMarks(dt, playX, playRow) { // moves everything a little and return
 				c.vx = c.vy = 0; const m = (c.t + c.k * 7) % (4 + 4 * c.k), lid = Math.min(1, Math.abs(m - 0.12) / 0.12), look = hover && rowOfY(hover.y) === c.r ? hover.x : playing && playRow === c.r ? playX : c.x + 40 * Math.sin(c.t * 0.4 + c.k * 9)
 				const hide = (c.t + c.k * 40) % 26 < 5 ? 0 : 1; if (!hide) c.x = clamp(c.x + c.way * 60 * q, x0 + 20, x0 + w - 20); b = c.s * 0.72 * lid * (hide ? 1 : 0) * (1 + 0.35 * c.up); extra = clamp((look - c.x) / 130, -1, 1); if (b < 0.7) continue
 				for (const e of [-1, 1]) out.push(c.x + e * c.s * 1.15, c.y, a, b, e * 0.16, shape, 1, extra, ...tint, 1, 0.02, 0.01, 0.01, 1); continue
+			}
+			case 'burn': { // a candle on the sill: it leans away from the brush, and flares when a note sounds near it
+				const tall = c.s * (1.6 + 2 * c.k), foot = y0 + h - 5; c.x = clamp(c.x, x0 + 14, x0 + w - 14); c.vx *= calm; c.vy = 0; b = c.s * (1.5 + 0.12 * Math.sin(c.t * 9 + c.k * 9) + 0.9 * c.up); a = c.s * 0.62; c.y = foot - 2 * tall - b * 0.8
+				extra = clamp(c.vx / 60, -1, 1) + 0.25 * Math.sin(c.t * 2.3 + c.k * 9); out.push(c.x, foot - tall, c.s * 0.42, tall, 0, 5, 1, 0, ...mix(sky.uAcc, [1, 0.97, 0.88], 0.75), 0.95, ...mix(sky.uHi, [0, 0, 0], 0.6), 0.8)
+				out.push(c.x, c.y, a, b, 0, shape, 1, extra, ...mix(tint, [1, 0.95, 0.7], 0.35), 0.95, ...mix(tint, [0.9, 0.3, 0.05], 0.6), 1.2); continue
 			}
 			case 'bounce': c.vy += 640 * q; c.x += (c.vx + 5 * c.way) * q; c.y += c.vy * q; c.vx *= Math.exp(-q * 0.7); { const f = y0 + h - c.s - 2; if (c.y > f) { c.y = f; c.vy *= -0.55; if (Math.abs(c.vy) < 25) c.vy = 0 } if (c.y < y0 + c.s) { c.y = y0 + c.s; c.vy = Math.abs(c.vy) * 0.4 } if (c.x < x0 + 6 || c.x > x0 + w - 6) { c.vx *= -1; c.way *= -1; c.x = clamp(c.x, x0 + 6, x0 + w - 6) } }
 		}

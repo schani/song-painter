@@ -14,7 +14,7 @@ function hash(a, b = 0, c = 0) {
 // Chords, one per quarter note: semitones above the home note, then a kind.
 const KINDS = {
 	M: [0, 4, 7], m: [0, 3, 7], d: [0, 4, 7, 10], j: [0, 4, 7, 11], n: [0, 3, 7, 10],
-	t: [0, 4, 7, 10, 14], h: [0, 3, 6, 10], x: [0, 4, 7, 9, 14], a: [0, 4, 8]
+	t: [0, 4, 7, 10, 14], h: [0, 3, 6, 10], s: [0, 3, 7, 9], o: [0, 3, 6, 9], x: [0, 4, 7, 9, 14], a: [0, 4, 8]
 }
 const MOODS = [
 	{

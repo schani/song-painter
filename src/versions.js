@@ -80,8 +80,17 @@ more('sakura',
 	['Late train', 'jazzy', 'swing', 84, 0, 'drums machine 5 4 0 32 56, chords piano 4 2 0 32 58, bass dbass 1 1 0 32 42, fancy guitar 4 1 4 16 c, partner bells 2 1 8 32 82, tune piano 2 1 16 32 c'],
 	['Spring fair', 'folk', 'straight', 132, 0, 'tune whistle 0 1 0 16 d, ripple marimba 0 2 0 32 62, bass dbass 3 1 4 32 40, drums hands 4 4 4 32 56, chords guitar 3 2 8 32 57, tune violin 0 1 16 32 c, partner flute 3 1 16 32 80']
 )
-// Every song has one version for the 8-bit player alone. These four came last and stay last: a version's place in the list seeds its brush strokes.
+// Every song has one version for the 8-bit player alone. New versions go below everything here: a version's place in the list seeds its brush strokes.
 more('star', ['Moon lander', 'sunny', 'straight', 150, 0, 'tune chip 0 1 0 8 c, bass chip 3 1 0 32 42, drums sid 1 4 4 32 56, tune chip 3 1 8 16 c, ripple chip 1 2 8 16 64, chords chip 0 2 16 32 60, fancy chip 2 1 16 24 c, tune chip 0 2 24 32 c, shadow chip 1 0 24 32 c, runs chip 4 1 22 25 80 90'])
 more('green', ['Dungeon', 'sad', 'waltz', 172, 0, 'tune chip 0 1 0 16 c, ripple chip 3 2 0 16 57, bass chip 0 1 4 16 42, drums sid 1 4 8 32 56, bass chip 3 1 16 32 42, chords chip 0 2 16 32 58, fancy chip 0 1 16 24 c, tune chip 0 1 24 32 c, partner chip 1 1 16 32 66'])
 more('danube', ['Water level', 'sunny', 'waltz', 184, 0, 'tune chip 0 1 0 16 b, bass chip 2 1 0 16 45, ripple chip 5 1 4 16 80, drums sid 1 4 8 32 56, bass chip 3 1 16 32 42, chords chip 0 2 16 32 60, tune chip 0 1 16 32 b, shadow chip 1 0 16 24 b, ripple chip 1 2 24 32 66'])
 more('auld', ['Game over', 'sunny', 'straight', 126, 0, 'tune chip 2 1 0 8 c, chords chip 0 2 0 32 60, bass chip 0 1 0 8 42, bass chip 3 1 8 32 42, drums sid 5 4 8 32 56, tune chip 0 1 8 16 c, fancy chip 1 1 16 24 c, partner chip 0 1 16 32 70, tune chip 0 1 24 32 c, shadow chip 1 0 24 32 c'])
+more('ave',
+	['By candlelight', 'sunny', 'straight', 60, -4, 'ripple harp 0 2 0 32 64, tune violin 2 1 0 16 c, bass dbass 0 1 4 32 42, chords strings 0 2 8 32 57, tune choir 0 3 16 32 b, partner flute 1 1 16 24 82, tune violin 2 1 24 32 c'],
+	['Song and piano', 'sunny', 'straight', 56, -4, 'ripple piano 0 2 0 32 58, bass piano 0 1 0 32 40, tune choir 2 1 0 32 b'],
+	['Cathedral', 'sunny', 'straight', 64, 0, 'chords organ 0 2 0 32 57, bass organ 0 1 0 32 42, tune organ 0 1 0 8 c, tune choir 0 3 8 32 b, shadow bells 1 0 16 24 c, partner trumpet 1 1 16 32 74, tune trumpet 2 1 24 32 c, drums orchestra 0 4 23 32 56'],
+	['Corner café', 'jazzy', 'waltz', 104, -2, 'tune accordion 2 1 0 16 b, bass dbass 0 1 0 32 41, chords guitar 2 2 0 32 58, drums band 3 4 8 32 56, tune violin 2 1 16 24 c, partner clarinet 1 1 8 24 74, tune accordion 0 2 24 32 b'],
+	['Snowfall', 'dreamy', 'straight', 58, 0, 'ripple musicbox 5 0 0 32 82, chords choir 0 0 0 16 57, tune piano 0 2 0 16 c, chords choir 0 1 16 32 57, bass synth 0 1 8 32 42, tune synth 2 1 16 32 c, partner violin 1 1 16 32 66'],
+	['Slow dance', 'jazzy', 'swing', 76, 0, 'chords piano 4 2 0 32 58, bass dbass 1 1 0 32 42, tune clarinet 2 1 0 8 b, drums band 3 4 4 32 56, fancy trumpet 4 1 8 24 b, partner strings 1 1 16 32 72, tune trumpet 2 2 24 32 b'],
+	['Save point', 'sunny', 'straight', 72, 0, 'ripple chip 0 2 0 16 62, tune chip 2 1 0 16 c, bass chip 0 1 4 16 42, chords chip 0 2 16 32 58, drums sid 5 4 16 32 56, bass chip 3 1 16 32 42, tune chip 0 1 16 32 c, shadow chip 1 0 16 32 b']
+)

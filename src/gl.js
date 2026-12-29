@@ -141,6 +141,7 @@ float shape(vec2 p, vec2 b, int k, float e) {
 	if (k == 11) { float a = atan(p.y, p.x), n = 0.7853982; a = mod(a + n * .5, n) - n * .5; vec2 q = length(p) * vec2(cos(a), sin(a)); return max(abs(q.y) - r * .1, q.x - r); }
 	if (k == 12) return max(length(p) - r, -p.y);
 	if (k == 13) { float x = p.x / b.x; return max(oval(p, b * vec2(1., .72 - .3 * x)), .45 * r - length(p - vec2(b.x * 1.12, 0))); } // petal, with its notch
+	if (k == 14) { float t = clamp(.5 - p.y / b.y * .5, 0., 1.); p.x -= e * b.x * 1.4 * t * t; return max((abs(p.x) - b.x * 2.6 * sqrt(t) * (1. - t)) * .75, abs(p.y) - b.y); } // flame
 	if (k == 15) { float a = atan(p.y, p.x), n = 1.0471976, l = length(p); a = mod(a + n * .5, n) - n * .5; vec2 q = l * vec2(cos(a), abs(sin(a))); float w = max(.45, r * .09); return min(line(q, vec2(0), vec2(r, 0)), line(q, vec2(r * .5, 0), vec2(r * .82, r * .3))) - w; } // snowflake
 	if (k == 16) { p.x = abs(p.x); return length(vec2(p.x, abs(p.y) + (b.x * b.x - b.y * b.y) / (2. * b.y))) - (b.x * b.x + b.y * b.y) / (2. * b.y); } // eye
 	if (k == 17) { p.y += e * b.y * .35 * smoothstep(b.x * .4, -b.x, p.x); float body = oval(p - vec2(b.x * .22, 0), vec2(b.x * .72, b.y)), t = max(abs(p.y) - (-p.x - b.x * .38) * .75, abs(p.x + b.x * .72) - b.x * .28); return min(body, t); } // fish

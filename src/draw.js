@@ -152,6 +152,7 @@ function setWords(c) {
 		let x = Math.max(q.x, end + 2.5); const w = Math.min(full, Math.max((e && e.r === row ? e.x - 3 : W - 5) - x, full * 0.8)); x = Math.min(x, W - 5 - w)
 		n.place = [x, (q.r + 1) * geo.rowH - 9, w]; end = x + w
 	})
+	for (let i = list.length - 1; i > 0; i--) if (at[i - 1].r === at[i].r) list[i - 1].place[0] = Math.min(list[i - 1].place[0], list[i].place[0] - 2.5 - list[i - 1].place[2]) // at the end of a row there is nowhere to push, so the words before it make room
 	return list
 }
 const verse = () => (geo.big ? 15 : geo.ppc > 44 ? 13 : 11.5)
