@@ -77,7 +77,7 @@ function makeGraph(ctx) {
 const PAN = { tune: 0, fancy: 0.08, shadow: -0.45, partner: 0.4, free: -0.2, chords: -0.12, ripple: 0.32, runs: -0.35, bass: 0, drums: 0.05 }
 const LOUD = { tune: 1.12, fancy: 1.05, shadow: 0.88, partner: 0.86, free: 1.12, chords: 0.56, ripple: 0.66, runs: 0.72, bass: 1, drums: 0.92 }
 // When a tune is sounding, everything else steps back a little.
-const LEADS = ['tune', 'fancy', 'free'], stepBack = (b, led) => (!led || LEADS.includes(b) ? 1 : b === 'drums' ? 0.84 : 0.68)
+const stepBack = (b, led) => (!led || LEADS.includes(b) ? 1 : b === 'drums' ? 0.84 : 0.68)
 function channel(g, st) {
 	let c = g.channels.get(st.id)
 	if (!c) {

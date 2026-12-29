@@ -1,7 +1,7 @@
 // The promises the page makes about its music, for every song, every ready-made version and a few hundred shuffles.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path')
-const source = ['core', 'songs', 'synth', 'starts', 'versions'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'src', f + '.js'), 'utf8')).join('\n')
-const { SONGS, STARTS, INSTRUMENTS, KITS, REACH, readBar, makeSong, compile, drawStart, lanesOf, grind, compose } = new Function(source + ';return { SONGS, STARTS, INSTRUMENTS, KITS, REACH, readBar, makeSong, compile, drawStart, lanesOf, grind, compose }')()
+const source = ['core', 'feel', 'songs', 'synth', 'starts', 'versions'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'src', f + '.js'), 'utf8')).join('\n')
+const { SONGS, STARTS, INSTRUMENTS, KITS, REACH, readBar, makeSong, compile, drawStart, lanesOf, grind, compose, breathe, pulseAt, beatAt } = new Function(source + ';return { SONGS, STARTS, INSTRUMENTS, KITS, REACH, readBar, makeSong, compile, drawStart, lanesOf, grind, compose, breathe, pulseAt, beatAt }')()
 const tuneOf = (d) => d.tune || 'ode', drawn = STARTS.map((d, i) => ({ d, i })).filter(({ d }) => d.art.length)
 
 // The share of notes beyond a player's comfortable reach (in all, and in the worst part), beats without the tune, beats without the Tune brush itself, and beats where two parts grind against each other, per 64.
@@ -54,5 +54,19 @@ test('Shuffle keeps the song, plays its Tune from the first bar to the last and 
 			assert.equal(r.untuned, 0, `${s.name}, shuffle ${k}: beats without the Tune brush`); assert.ok(r.far < 0.1, `${s.name}, shuffle ${k}: ${(r.far * 100).toFixed(0)}% of the notes out of reach`); assert.ok(r.clash < 10, `${s.name}, shuffle ${k}: ${r.clash.toFixed(1)}`)
 			now = v
 		}
+	}
+})
+
+test('the players bend the beat and still agree on it: they slow into the end of a line, and a drum machine holds them to the clock', () => {
+	for (const { d, i } of drawn) for (const round of [0, 1]) {
+		const G = makeSong({ ...d, tune: tuneOf(d) }), pulse = breathe(G, drawStart(d, 40 + i).map((s) => ({ ...s, lanes: lanesOf(s, G) })), d.bpm, round), name = `${tuneOf(d)}, ${d.name}`
+		for (let t = 0, was = -1; t <= G.T; t += 0.37) { const p = pulseAt(pulse, t); assert.ok(p > was, `${name}: time stands still at beat ${t}`); was = p; assert.ok(Math.abs(beatAt(pulse, p) - t) < 1e-6, `${name}: the playhead is lost at beat ${t}`) }
+		assert.ok(Math.abs(pulseAt(pulse, G.T) / G.T - 1) < 0.05, `${name}: not the tempo it says`)
+	}
+	for (const s of SONGS) {
+		const G = makeSong({ tune: s.id, mood: s.home, beat: s.of === 3 ? 'waltz' : 'straight' }), end = G.breaks[3].over
+		const slowing = (strokes) => { const pulse = breathe(G, strokes, 80), last = (a, b) => pulseAt(pulse, end - a) - pulseAt(pulse, end - b); return last(0, G.bpc) / last(G.bar, G.bar + G.bpc) } // the last half bar of the second line, against the one a bar earlier
+		const alone = slowing([]), drummed = slowing([{ b: 'drums', i: 'machine', lanes: [{ t0: 0, t1: G.T }] }])
+		assert.ok(alone > 1.12, `${s.name}: rushes through the end of a line (${alone.toFixed(2)})`); assert.ok(drummed > 0.97 && drummed < 1.07, `${s.name}: drifts from the drum machine (${drummed.toFixed(2)})`)
 	}
 })

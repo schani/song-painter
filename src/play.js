@@ -23,7 +23,12 @@ let lead = new Uint8Array(200)
 function markLead() {
 	lead = new Uint8Array(200)
 	for (const s of strokes) if (LEADS.includes(s.b)) for (const L of s.lanes) for (let t = L.t0; t < L.t1; t++) lead[t] = 1
+	newPulse()
 }
+// The pulse follows what is painted: drums steady it. What is already on its way to the speakers keeps the old one.
+let pulse = null, pass = 0
+function newPulse() { pulse = breathe(G, cast(), song.bpm, pass); if (playing) mark() }
+function mark() { if (marks.at(-1)?.time === sched.time) marks.pop(); marks.push({ ...sched, pulse }) }
 const snapshot = () => JSON.stringify({ song, strokes: strokes.map(({ b, i, s, z, seed, pts }) => ({ b, i, s, z, seed, pts })) })
 function restore(json) {
 	const d = JSON.parse(json), cut = playing && (d.song.beat !== song.beat || d.song.bpm !== song.bpm), bpc = G.bpc; if (cut) pause()
@@ -69,10 +74,10 @@ function play(from, sure) {
 	tuning = 0
 	if (head < loop[0] || head >= loop[1]) head = loop[0]
 	playing = true; jumpTo = null
-	const now = g.ctx.currentTime + 0.09, first = head < 0.01 && !loop[0] ? cast().filter((s) => ['tune', 'fancy'].includes(s.b) && s.lanes[0]?.t0 === 0) : [], t = now + (first.length ? G.upbeat * spb() : 0)
+	const now = g.ctx.currentTime + 0.09, slowly = 1.08 * spb(), first = head < 0.01 && !loop[0] ? cast().filter((s) => ['tune', 'fancy'].includes(s.b) && s.lanes[0]?.t0 === 0) : [], t = now + (first.length ? G.upbeat * slowly : 0)
 	g.bus.gain.cancelScheduledValues(0); g.bus.gain.setValueAtTime(0.62, now - 0.04)
-	for (const st of first) for (const n of G.lead) sound(g, st, { m: n.m + Math.round((st.lanes[0].c(0) - G.mid) / 12) * 12, v: 0.72, t: n.t - 9 }, now + n.t * spb(), n.d * 0.92 * spb(), song.key) // the notes a tune takes before its first bar
-	sched = { beat: head, time: t }; marks = [{ beat: head, time: t }]; flashes = []
+	for (const st of first) for (const n of G.lead) sound(g, st, { m: n.m + Math.round((st.lanes[0].c(0) - G.mid) / 12) * 12, v: 0.72, t: n.t - 9 }, now + n.t * slowly, n.d * 0.95 * slowly, song.key) // the notes a tune takes before its first bar
+	sched = { beat: head, time: t }; marks = []; pass++; newPulse(); flashes = []
 	clearInterval(timer); timer = setInterval(tick, 25); tick(); showPlay(); need()
 }
 function pause() {
@@ -89,38 +94,37 @@ function beatNow() {
 	const t = g.ctx.currentTime - (g.ctx.outputLatency || 0)
 	let m = marks[0]
 	for (const k of marks) if (k.time <= t) m = k
-	while (marks.length > 6) marks.shift()
-	return Math.max(m.beat, m.beat + (t - m.time) / spb())
+	marks.splice(0, marks.indexOf(m))
+	return Math.max(m.beat, beatAt(m.pulse, pulseAt(m.pulse, m.beat) + (t - m.time) / spb()))
 }
 function tick() {
 	const until = g.ctx.currentTime + (document.hidden ? 1.2 : clamp(lag * 3, 0.16, 0.8)) // look further ahead when pictures come slowly, so the sound never waits for the paint
-	if (sched.time < g.ctx.currentTime - 0.3) { sched.time = g.ctx.currentTime + 0.05; marks.push({ ...sched }) } // the page was asleep, so the playhead waits too
+	if (sched.time < g.ctx.currentTime - 0.3) { sched.time = g.ctx.currentTime + 0.05; mark() } // the page was asleep, so the playhead waits too
 	let guard = 0
 	while (sched.time < until && guard++ < 40) {
 		const barEnd = (Math.floor(sched.beat / G.bar + 1e-6) + 1) * G.bar
-		const to = Math.min(barEnd, sched.beat + (until - sched.time) / spb() + 0.01)
+		const at = pulseAt(pulse, sched.beat), after = (t) => (pulseAt(pulse, t) - at) * spb(), to = Math.min(barEnd, beatAt(pulse, at + (until - sched.time) / spb()) + 0.01)
 		for (const st of cast()) {
 			const N = st.notes; let lo = 0, hi = N.length
 			while (lo < hi) { const m = (lo + hi) >> 1; if (N[m].st < sched.beat - 1e-9) lo = m + 1; else hi = m }
 			for (; lo < N.length && N[lo].st < to - 1e-9; lo++) {
-				const n = N[lo], human = (KIT[st.i] || INST[st.i]).exact ? 0 : (hash(st.seed, n.t, n.m) - 0.5) * 0.012, when = Math.max(g.ctx.currentTime, sched.time + (n.st - sched.beat) * spb() + human + 0.006)
+				const n = N[lo], { late, firm } = touch(G, st, n, song.bpm, pass), due = after(n.st), when = Math.max(g.ctx.currentTime, sched.time + due + late), sec = after(n.end) - due
 				const back = stepBack(st.b, lead[Math.floor(n.t)])
-				sound(g, st, n, when, Math.max(0.05, (n.end - n.st) * spb()), song.key, back * (st.id === -1 ? 0.7 : 1))
-				flashes.push({ st, n, time: when, dur: (n.end - n.st) * spb() })
+				sound(g, st, n, when, Math.max(0.05, sec), song.key, back * firm * (st.id === -1 ? 0.7 : 1))
+				flashes.push({ st, n, time: when, dur: sec })
 			}
 		}
-		sched = { beat: to, time: sched.time + (to - sched.beat) * spb() }
+		sched = { beat: to, time: sched.time + after(to) }
 		if (to >= barEnd - 1e-6) {
-			let beat = barEnd
-			if (jumpTo != null) { beat = jumpTo; jumpTo = null } else if (beat >= loop[1] || beat < loop[0]) beat = loop[0]
-			if (beat !== barEnd) marks.push({ beat, time: sched.time })
-			sched.beat = beat
+			sched.beat = barEnd
+			if (jumpTo != null) { sched.beat = jumpTo; jumpTo = null; mark() } else if (barEnd >= loop[1] || barEnd < loop[0]) { sched.beat = loop[0]; pass++; newPulse() }
 		}
 	}
 	if (flashes.length > 400) flashes.splice(0, flashes.length - 400)
 }
 function setTempo(bpm) {
-	if (playing) { const t = g.ctx.currentTime, b = beatNow(), m = sched.beat; song.bpm = bpm; sched = { beat: m, time: Math.max(t + 0.02, t + Math.max(0, m - b) * spb()) }; marks = [{ beat: b, time: t - (g.ctx.outputLatency || 0) }] } else song.bpm = bpm
+	const t = playing && g.ctx.currentTime, b = beatNow(); song.bpm = bpm
+	if (playing) { pulse = breathe(G, cast(), bpm, pass); marks = [{ beat: b, time: t - (g.ctx.outputLatency || 0), pulse }]; sched.time = t + Math.max(0.02, (pulseAt(pulse, sched.beat) - pulseAt(pulse, b)) * spb()); mark() }
 }
 // Bring the music to what just changed, at the next bar line.
 function visit(st) {

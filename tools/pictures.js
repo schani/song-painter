@@ -11,9 +11,9 @@ const clock = () => { // runs inside the page
 		now: 1e6,
 		start(tune, name, beat, playing = true) {
 			this.now += 9e3; T.rig({ playing: false, g: null }); T.startVersion(T.STARTS.find((d) => (d.tune || 'ode') === tune && d.name === name))
-			const beats = 60 / T.song.bpm; this.ctx = { currentTime: beat * beats, outputLatency: 0, state: 'running' }
-			this.list = T.strokes.flatMap((st) => st.notes.map((n) => ({ st, n, time: n.st * beats, dur: (n.end - n.st) * beats }))).sort((a, b) => a.time - b.time).filter((f) => f.time >= this.ctx.currentTime)
-			if (playing) T.rig({ g: { ctx: this.ctx, out: { gain: { setTargetAtTime() {} } }, bus: { gain: {} }, voices: new Set() }, playing: true, marks: [{ beat: 0, time: 0 }], flashes: [], last: this.now })
+			const beats = 60 / T.song.bpm; const due = (t) => T.pulseAt(T.pulse, t) * beats; this.ctx = { currentTime: due(beat), outputLatency: 0, state: 'running' }
+			this.list = T.strokes.flatMap((st) => st.notes.map((n) => ({ st, n, time: due(n.st), dur: due(n.end) - due(n.st) }))).sort((a, b) => a.time - b.time).filter((f) => f.time >= this.ctx.currentTime)
+			if (playing) T.rig({ g: { ctx: this.ctx, out: { gain: { setTargetAtTime() {} } }, bus: { gain: {} }, voices: new Set() }, playing: true, marks: [{ beat: 0, time: 0, pulse: T.pulse }], flashes: [], last: this.now })
 			T.showPlay(); document.getElementById('coach').classList.add('gone')
 		},
 		step(dt) { this.ctx.currentTime += dt; const due = []; while (this.list[0]?.time <= this.ctx.currentTime) due.push(this.list.shift()); T.rig({ flashes: [...T.flashes, ...due] }); T.step((this.now += dt * 1000)) }

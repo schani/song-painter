@@ -104,7 +104,21 @@ function makeSong(S) {
 	}
 	for (const s of segs) { s.t = warp(s.q0); s.d = warp(s.q1) - s.t }
 	const lead = (score.lead || []).map((n) => ({ t: place(n.q), d: place(n.q + n.d) - place(n.q), m: pitch(n) }))
-	return { score, lead, upbeat: score.lead ? place(score.leadTime) : 0, mid: TONIC + [0, 2, 4, 5, 7, 9, 11][mod(score.mid, 7)] + 12 * Math.floor(score.mid / 7), mood, bpc, T, waltz, swing: S.beat === 'swing', mel, at, segs, home, chords, warp, unwarp, bar: bpc * 2 }
+	// Where the tune comes to rest, about every two bars: on a long note (t) that is over when the next line begins, sometimes a few notes before the bar does.
+	const bar = bpc * 2, breaks = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => {
+		const end = k * bar * 2; let best = null, top = -Infinity
+		mel.forEach((n, i) => {
+			const over = mel[i + 1]?.t ?? T; if (n.t < end - bar * (k === 8 ? 2.25 : 1.25) || n.t > end || over > end + bar) return
+			const sum = over - n.t + 2 * (over - n.t - n.d) - (over <= end ? end - over : n.t === end ? 1.1 : 0); if (sum >= top) { top = sum; best = { t: n.t, over } }
+		})
+		return best
+	})
+	// Four lines, each loudest at its highest note.
+	const phrases = [1, 3, 5, 7].map((k) => {
+		const from = k > 1 ? breaks[k - 2].over : 0, high = mel.filter((n) => n.t >= from && n.t < breaks[k].t).reduce((a, b) => (b.m > a.m || (b.m === a.m && b.d > a.d) ? b : a))
+		return { from, peak: high.t, over: breaks[k].over }
+	})
+	return { score, lead, breaks, phrases, upbeat: score.lead ? place(score.leadTime) : 0, mid: TONIC + [0, 2, 4, 5, 7, 9, 11][mod(score.mid, 7)] + 12 * Math.floor(score.mid / 7), mood, bpc, T, waltz, swing: S.beat === 'swing', mel, at, segs, home, chords, warp, unwarp, bar }
 }
 
 // ---- paint → lanes ----
@@ -168,7 +182,11 @@ function spread(ch, c, w, min) {
 	return list.filter((m, i) => m > 50 || ch.fifths.includes(m) || i === list.length - 1)
 }
 const beatVel = (G, t) => (mod(t, G.bar) < 0.01 ? 0.08 : mod(t, G.bpc) < 0.01 ? 0.03 : mod(t, 1) < 0.01 ? 0 : -0.08)
-const arc = (G, t) => 0.08 * Math.sin(Math.PI * mod(t / (G.bar * 4), 1))
+// Each line of the song swells toward its highest note and fades as it comes to rest.
+const arc = (G, t) => {
+	const p = G.phrases.find((p) => t < p.over); if (!p) return -0.03
+	const x = clamp(t < p.peak ? (t - p.from) / (p.peak - p.from) : (p.over - t) / (p.over - p.peak), 0, 1); return 0.19 * x * (2 - x) - 0.07
+}
 const DIG = (s) => [...s].map((c) => (c === '.' ? 0 : +c / 9))
 
 // Octave of the tune nearest to the paint. It is decided once per bar, and it stays
@@ -193,10 +211,11 @@ const consonant = (G, m, t) => { const ch = G.at(t); return ch.tones.includes(m)
 
 const GEN = {
 	tune(L, G, st, R, put) {
-		const oct = tuneAt(L, G)
-		for (const n of melIn(L, G)) {
+		const oct = tuneAt(L, G), notes = melIn(L, G)
+		notes.forEach((n, i) => {
 			const o = oct(n.t), ch = G.at(n.t), v = 0.8 + beatVel(G, n.t) + arc(G, n.t)
-			const len = st === 1 ? Math.min(n.d, 0.5) * 0.55 : st === 2 ? n.d * 1.06 : n.d * 0.92
+			// Notes lean on each other; a repeated one is struck anew, and at the end of a line there is time to breathe.
+			const len = st === 1 ? Math.min(n.d, 0.5) * 0.55 : st === 2 ? n.d * 1.06 : n.d * (notes[i + 1]?.m === n.m ? 0.86 : G.phrases.some((p) => p.over === n.t + n.d) ? 0.9 : 0.99)
 			for (const oc of o.octs) {
 				const top = n.m + oc
 				const put1 = (m, vv, back) => {
@@ -213,7 +232,7 @@ const GEN = {
 					if (o.w > 15) put1(top + 12, v - 0.22)
 				}
 			}
-		}
+		})
 	},
 
 	fancy(L, G, st, R, put) {
@@ -559,6 +578,7 @@ function compile(stroke, G) {
 		})
 	}
 	out.sort((a, b) => a.t - b.t || a.m - b.m)
+	out.forEach((n, i) => { const was = out[i - 1]; n.up = was?.t === n.t ? was.up + 1 : 0; if (n.up) was.under = true }) // its place in a chord, and whether another note is on top
 	if (stroke.b === 'chords') { // for the 8-bit player: the lowest note carries the whole chord, the rest keep quiet
 		let low = null
 		for (const n of out) if (low && n.t - low.t < 0.13) { n.hush = true; const up = n.m - low.m; if (up > 0 && low.arp.length < 4 && !low.arp.includes(up)) low.arp.push(up) } else { low = n; n.arp = [0] }

@@ -23,4 +23,4 @@ im = np.asarray(Image.open(art + '/originals/computer-joystick.webp').convert('R
 two = sorted(1 + np.argsort(-nd.sum(solid, lab, range(1, n + 1)))[:2], key=lambda k: np.where(lab == k)[1].mean())
 for k, (q, r) in zip(two, ((2, 3), (0, 5))): # the 8-bit player and its drums
     m = nd.gaussian_filter(nd.binary_erosion(nd.binary_fill_holes(lab == k), iterations=5).astype(float), 1.2); b = box(m > .05); t = im[b].copy(); t[..., 3] = 255 * m[b]; place(t, q, r)
-sheet.save(out + '/players.avif', quality=50, speed=2); print('players', sheet.size, os.path.getsize(out + '/players.avif'), 'bytes')
+sheet.save(out + '/players.avif', quality=44, speed=2); print('players', sheet.size, os.path.getsize(out + '/players.avif'), 'bytes')

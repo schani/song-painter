@@ -29,6 +29,10 @@ Mountain King creeps in, goes disco or gets burgled by cats. Each song also has 
 
 ![The versions of Mountain King](docs/versions.jpg)
 
+## The players breathe
+
+Nobody great plays like a clock. The players slow down as a line comes to rest, linger on its highest note and take a breath before the next one. They roll their chords, the tune comes a hair before its accompaniment, and a jazz soloist leans back behind the beat. Mountain King creeps off and ends up running, and the Blue Danube has Vienna's early second beat. Drums hold everyone together, a drum machine most of all. No two rounds are quite the same.
+
 ## By day, and on a phone
 
 The page follows your light or dark theme and fits a phone.
@@ -44,8 +48,9 @@ The whole arrangement exists before you touch the page. Everything you hear is c
 
 1. [`songs.js`](src/songs.js) holds each tune as steps of a scale, with its own chords. When you change the mood, the tune moves to another scale and a small search finds new chords for it.
 2. [`core.js`](src/core.js) turns a stroke into lanes of time and pitch, and each brush reads its notes out of those lanes: the tune, a harmony below it, or an arpeggio through the chord.
-3. [`audio.js`](src/audio.js) and [`play.js`](src/play.js) play them. Most players are short recordings of real instruments. [`sid.js`](src/sid.js) emulates the C64 chip, with its filter and its fast arpeggios.
-4. [`worlds.js`](src/worlds.js), [`gl.js`](src/gl.js) and [`draw.js`](src/draw.js) paint it all with WebGL. The ground, the strokes and the notes write a colour and a height, a grid of ripples bends them, and one lighting pass lights the relief.
+3. [`feel.js`](src/feel.js) turns the score into a performance. It bends one pulse that all players, the playhead and the words share, and moves single notes a few hundredths of a second off it.
+4. [`audio.js`](src/audio.js) and [`play.js`](src/play.js) play them. Most players are short recordings of real instruments. [`sid.js`](src/sid.js) emulates the C64 chip, with its filter and its fast arpeggios.
+5. [`worlds.js`](src/worlds.js), [`gl.js`](src/gl.js) and [`draw.js`](src/draw.js) paint it all with WebGL. The ground, the strokes and the notes write a colour and a height, a grid of ripples bends them, and one lighting pass lights the relief.
 
 The idea comes from [Piers Cowburn's city toy](https://typo.toys/city), where a brush uncovers a city that was there all along.
 

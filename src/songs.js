@@ -2,6 +2,7 @@
 // Each tune is written as steps of the scale, bar by bar. After a step: b lowers it a semitone (as often as it is written),
 // , and ' move it an octave. Lengths in beats: = ¼, / ⅓, _ ½, : ¾, none 1, . 1½, - 2, ~ 2, -/ 2⅓, -. 3, -: 3½, -- 4. r rests; z: still sounding from the bar before.
 // of: beats in half a bar (3 for waltzes and 6/8). home: the mood the song was written in, with its own chords, one per half bar or per quarter.
+// rush: how much faster it gets from start to end. lilt: how early the second beat of a waltz comes, as in Vienna.
 // pick: notes sung before the first bar. key: how far from D its composer wrote it.
 const again = (n, s) => Array(n).fill(s).join(' ')
 const ELISE = '5_ 5b_ 5_ 2_ 4_ 3_ 1 r_ 3,_ 5,_ 1_|2 r_ 5,_ 1b_ 2_ 3 r_ 5,_ 5_ 5b_|5_ 5b_ 5_ 2_ 4_ 3_ 1 r_ 3,_ 5,_ 1_|2 r_ 5,_ 3_ 2_ '
@@ -44,7 +45,7 @@ const SONGS = [
 		chords: '0M 9s 0M 7d 9m 9m 2m 7d 0M 0M 0a 9m 6h 11d 8o 8o 9m 9s 7M 9d 7M 2d 7M 7M 0M 9s 0M 7d 0M 0M 0M 0M'
 	},
 	{
-		id: 'king', name: 'Mountain King', by: 'Grieg, 1875', of: 2, home: 'sad', tune: KING + KING + '5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9_ 8b_ 9|5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9 r|' + KING.slice(0, -1),
+		id: 'king', name: 'Mountain King', by: 'Grieg, 1875', of: 2, home: 'sad', rush: 0.4, tune: KING + KING + '5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9_ 8b_ 9|5_ 8bbb_ 8b_ 8_ 9_ 8b_ 9|10_ 8b_ 10 9 r|' + KING.slice(0, -1),
 		chords: again(2, '0m 0m 2M 1M 0m 0m 3M 3M') + ' 7M 7M 7a 7M 7M 7M 7a 7M 0m 0m 2M 1M 0m 0m 3M 3M'
 	},
 	{
@@ -53,7 +54,7 @@ const SONGS = [
 		chords: again(2, '0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 0M 5M 5M 5M 5M 5M 0M 0M 0M XX').replace('XX', '2d 2d 2d 2d 7d 7d 7d 7d').replace('XX', '7d 7d 7d 7d 0M 0M 0M 0M')
 	},
 	{
-		id: 'danube', name: 'The Blue Danube', by: 'Johann Strauss, 1866', of: 3, home: 'sunny', pick: '1',
+		id: 'danube', name: 'The Blue Danube', by: 'Johann Strauss, 1866', of: 3, home: 'sunny', lilt: 0.12, pick: '1',
 		tune: "1 3 5 5- 5'|5'- 3' 3'- 1|1 3 5 5- 5'|5'- 4' 4'- 7,|7, 2 6 6- 6'|6'- 4' 4'- 7,|7, 2 6 6- 6'|6'- 3' 3'- 1|1 3 5 8- 8'|8'- 5' 5'- 1|1 3 5 8- 8'|8'- 6' 6'- 2|2 4 6 6--|z 5b 5 3'--|z 8 3 3- 2|6- 5 1. 8_ 8",
 		chords: again(10, '0M') + ' ' + again(16, '7d') + ' ' + again(16, '0M') + ' 5M 5M 5M 5M 5M 2m 2m 2m 2m 2m 2M 7d 0M 0M 0M 0M 0M 7d 7d 7d 0M 0M'
 	},
