@@ -6,37 +6,82 @@
 const CLOCK = 985248, FRAME = SR / 50, OVER = 4
 const PACE = [9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251] // chip ticks per loudness step, for its 16 speeds
 const SMOOTH = Float32Array.from({ length: 64 }, (_, i) => { const x = i - 31.5, w = 0.42 + 0.5 * Math.cos((Math.PI * x) / 32) + 0.08 * Math.cos((TAU * x) / 32); return (w * Math.sin(TAU * x * 0.112)) / (Math.PI * x) })
+// The same filter by two shorter ways. A pulse, a triangle or noise stands still between its jumps, so only they need work: JUMP is what one adds to each step of the sound it reaches.
+const JUMP = Float64Array.from({ length: 67 }, (_, q) => { let s = 0; for (let t = Math.max(0, q - 3); t <= Math.min(63, q); t++) s += SMOOTH[Math.min(t, 63 - t)]; return s })
+// A voice behind the chip's own filter has little left up high, and a saw not much more. For them every second tick is enough: with its neighbours added up 1 5 10 10 5 1, HALF, the first 15 of 30, does the rest.
+const HALF = new Float64Array(15)
+for (let k = 0; k < 64; k++) { const f = (TAU * (k + 0.5)) / 256; let h = 0; for (let t = 0; t < 32; t++) h += SMOOTH[t] * Math.cos(f * (31.5 - t)); for (let t = 0; t < 15; t++) HALF[t] += (h * Math.cos(f * (29 - 2 * t))) / Math.cos(f / 2) ** 5 / 1024 }
+// The chip's state S goes from frame to frame. What happens now and then: the noise moves on, the loudness takes a step.
+const TURN = 16777216, STEP = CLOCK / SR / OVER, OPEN = TAU / SR / OVER / 255, TICKS = FRAME * OVER
+function rattle(S) {
+	const r = (S.reg = ((S.reg << 1) | (((S.reg >> 22) ^ (S.reg >> 17)) & 1)) & 0x7fffff)
+	S.hiss = ((r >> 11) & 2048) | ((r >> 10) & 1024) | ((r >> 7) & 512) | ((r >> 5) & 256) | ((r >> 4) & 128) | ((r >> 1) & 64) | ((r << 1) & 32) | ((r << 2) & 16)
+}
+function swell(S) {
+	const e = S.env
+	if (S.rising) { if (++S.env === 255) { S.rising = false; S.every = S.last } } else if (e > S.floor && ++S.slow >= (e > 93 ? 1 : e > 54 ? 2 : e > 26 ? 4 : e > 14 ? 8 : e > 6 ? 16 : 30)) { S.slow = 0; S.env-- }
+}
+const volt = (S, kind, a, edge) => (kind === 0 ? (a >= edge ? 4095 : 0) : kind === 1 ? a >> 12 : kind === 3 ? S.hiss : ((a & 0x800000 ? ~a : a) >> 11) & 0xfff)
+const jump = (x, i, by) => { for (let q = i & 3, n = i >> 2; q < 67; q += 4) x[n--] += by * JUMP[q] }
+// One frame of a voice that only jumps, into the jumps x.
+function hop(S, x, kind, da, edge) {
+	let { a, wait, env, every, held } = S, next = 0 // next: where the wave jumps again
+	for (let i = 65; i < 65 + TICKS; i++) {
+		while (a + da < next && wait + STEP < every && i < 65 + TICKS) { a += da; wait += STEP; i++ }
+		if (i === 65 + TICKS) break
+		const was = a; a += da; wait += STEP
+		if (kind === 3 && a >> 20 !== was >> 20) rattle(S)
+		if (a >= TURN) a -= TURN
+		if (wait >= every) { wait -= every; swell(S); env = S.env; every = S.every }
+		const y = volt(S, kind, a, edge), v = (y - 2048) * env
+		next = kind === 0 ? (y ? TURN : edge) : kind === 3 ? ((a >> 20) + 1) << 20 : 0
+		if (v !== held) { jump(x, i, v - held); held = v }
+	}
+	S.a = a; S.wait = wait; S.held = held
+}
+// One frame of a voice that goes through the filter, into the sums x.
+function flow(S, x, kind, da, edge, db, sync, cut, damp) {
+	let { a, b, wait, env, every, lo, mid, s0, s1, s2 } = S, c = cut + OPEN * (330 * env + 51000 * lo) // louder opens the filter: the 6581's growl
+	const grow = 51000 * OPEN
+	for (let i = 57; i < 57 + TICKS; i++) {
+		const was = a; a += da; wait += STEP
+		if (kind === 3 && a >> 20 !== was >> 20) rattle(S)
+		if (a >= TURN) a -= TURN
+		if (db) { b += db; if (b >= TURN) { b -= TURN; if (sync) a = (b / db) * da } }
+		if (wait >= every) { wait -= every; swell(S); env = S.env; every = S.every; c = cut + OPEN * (330 * env + 51000 * lo) }
+		let z = ((volt(S, kind, a, edge) - 2048) * env) / 522240
+		if (cut) { const d = z - damp * mid - lo, p = c * mid, q = c * c * d; mid += c * d; z = lo = lo + p + q; c = c + grow * p + grow * q } // mid += c * d, lo += c * mid, c follows lo; written so that the processor waits least
+		if (i & 1) { s0 += 5 * z; s1 += 10 * z; s2 = z } else { x[i >> 1] = s0 + z; s0 = s1 + 10 * z; s1 = s2 + 5 * z }
+	}
+	Object.assign(S, { a, b, wait, lo, mid, s0, s1, s2 })
+}
+// And x into the sound from step n on, without what is too low or too high to hear.
+function smooth(S, x, out, n, many) {
+	let { sum, dc, soft } = S
+	for (let k = 0; k < many; k++, n++) {
+		let s = 0
+		if (S.jumpy) s = (sum += x[k]) / 522240; else for (let t = 0, i = 2 * k, j = i + 29; t < 15; t++) s += HALF[t] * (x[i++] + x[j--])
+		if (n < 0) continue
+		dc += 0.0025 * (s - dc); soft += 0.86 * (s - dc - soft); out[n] = soft
+	}
+	S.sum = sum; S.dc = dc; S.soft = soft
+}
 // play(k) gives frame k's settings: w wave (p pulse, s saw, t triangle, n noise), f pitch in Hz, pw pulse width of 4096,
 // cut and res filter, f2 a second oscillator that restarts the first (sync).
 function sid(frames, [attack, decay, sustain], play, seam) {
-	const fs = SR * OVER, step = CLOCK / fs, x = new Float32Array(frames * FRAME * OVER + 64), out = new Float32Array(frames * FRAME), all = Array.from({ length: frames }, (_, k) => play(k))
+	const fs = SR * OVER, out = new Float32Array(frames * FRAME), all = Array.from({ length: frames }, (_, k) => play(k))
 	if (seam != null) for (const key of ['f', 'f2']) { // whole waves between the loop's ends, so it repeats without a click
 		const turns = all.slice(seam).reduce((s, p) => s + (p[key] || 0) / 50, 0); if (turns) for (const p of all) p[key] *= Math.round(turns) / turns
 	}
-	let a = 0, b = 0, env = 0, wait = 0, slow = 0, rising = true, reg = 0x7ffff8, lo = 0, mid = 0, hiss = 0, i = 30, every = PACE[attack]
-	const floor = sustain * 17, open = TAU / fs / 255, turn = 16777216, last = PACE[decay]
-	for (const { w, f, f2 = 0, pw, cut: hzCut, res = 0, sync } of all) {
-		const da = (f * turn) / fs, db = (f2 * turn) / fs, cut = hzCut ? 2 * Math.sin((Math.PI * Math.min(hzCut, 16000)) / fs) : 0, damp = 1 / (0.7 + (res / 15) * 1.5), kind = 'pstn'.indexOf(w)
-		for (let j = 0; j < FRAME * OVER; j++) {
-			const was = a; a += da
-			if (kind === 3 && ((a / 1048576) | 0) !== ((was / 1048576) | 0)) {
-				reg = ((reg << 1) | (((reg >> 22) ^ (reg >> 17)) & 1)) & 0x7fffff
-				hiss = ((reg >> 11) & 2048) | ((reg >> 10) & 1024) | ((reg >> 7) & 512) | ((reg >> 5) & 256) | ((reg >> 4) & 128) | ((reg >> 1) & 64) | ((reg << 1) & 32) | ((reg << 2) & 16)
-			}
-			if (a >= turn) a -= turn
-			if (db) { b += db; if (b >= turn) { b -= turn; if (sync) a = (b / db) * da } }
-			const acc = a | 0, y = kind === 0 ? (acc >> 12 >= pw ? 4095 : 0) : kind === 1 ? acc >> 12 : kind === 3 ? hiss : ((acc & 0x800000 ? ~acc : acc) >> 11) & 0xfff
-			for (wait += step; wait >= every; ) {
-				wait -= every
-				if (rising) { if (++env === 255) { rising = false; every = last } } else if (env > floor && ++slow >= (env > 93 ? 1 : env > 54 ? 2 : env > 26 ? 4 : env > 14 ? 8 : env > 6 ? 16 : 30)) { slow = 0; env-- }
-			}
-			let v = ((y - 2048) * env) / 522240
-			if (cut) { const c = cut + open * (330 * env + 51000 * lo); mid += c * (v - lo - damp * mid); lo += c * mid; v = lo } // louder opens the filter: the 6581's growl
-			x[i++] = v
-		}
-	}
-	let dc = 0, soft = 0
-	for (let n = 0, at = 0; n < out.length; n++, at += OVER) { let s = 0; for (let t = 0; t < 32; t++) s += SMOOTH[t] * (x[at + t] + x[at + 63 - t]); dc += 0.0025 * (s - dc); soft += 0.86 * (s - dc - soft); out[n] = soft }
+	const jumpy = all.every((p) => !p.cut && p.w !== 's'), size = jumpy ? FRAME : 2 * FRAME, x = new Float64Array(size + 32)
+	const S = { jumpy, a: 0, b: 0, wait: 0, env: 0, slow: 0, rising: true, every: PACE[attack], last: PACE[decay], floor: sustain * 17, reg: 0x7ffff8, hiss: 0, held: 0, lo: 0, mid: 0, s0: 0, s1: 0, s2: 0, sum: 0, dc: 0, soft: 0 }
+	all.forEach(({ w, f, f2 = 0, pw = 0, cut = 0, res = 0, sync }, k) => {
+		const kind = 'pstn'.indexOf(w), da = (f * TURN) / fs, edge = Math.ceil(pw) * 4096
+		if (jumpy) hop(S, x, kind, da, edge); else flow(S, x, kind, da, edge, (f2 * TURN) / fs, sync, cut && 2 * Math.sin((Math.PI * Math.min(cut, 16000)) / fs), 1 / (0.7 + (res / 15) * 1.5))
+		smooth(S, x, out, k * FRAME - 8, FRAME); x.copyWithin(0, size, size + 32).fill(0, 32) // a tick reaches into the next frame
+	})
+	if (jumpy) jump(x, 65, -S.held); else { x[29] = S.s0; x[30] = S.s1 }
+	smooth(S, x, out, out.length - 8, 8)
 	return out
 }
 const zig = (x) => 4 * Math.abs(x + 0.25 - Math.floor(x + 0.75)) - 1 // a triangle between −1 and 1, starting at 0
