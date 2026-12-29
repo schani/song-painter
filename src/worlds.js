@@ -92,7 +92,7 @@ const WORLDS = {
 		night: '#170f0f #8c1418 #eeb63a #2f7a45', day: '#f5e6c8 #cf2e28 #dd9d18 #2f7d47', wave: [0.27, 0.978, 0.9], finish: [0, 0, 0, 1], life: { shape: 6, many: 26, size: [3, 5], move: 'bounce', tint: [1, 2] },
 		ground: `float w = K / max(1., floor(K / 88. + .5)), dirt = noise(P / vec2(60, 3)); vec2 id = floor(P / w), f = (fract(P / w) - .5) * w; float turn = mod(id.x + id.y, 2.) * 2. - 1., k = hash(id + 4.), r = length(f) / (w * .5), an = atan(f.y, f.x) + turn * (T * .32 + .16 * B);
 	c = uHi * (.8 + .4 * dirt); h = .5 + .6 * dirt; float px = 2.2 / w, brush = .78 + .4 * noise(vec2(an * 7., r * 9.));
-	vec2 g = w * .5 - abs(f); float co = length(g) / (w * .5); an += .0;
+	vec2 g = w * .5 - abs(f); float co = length(g) / (w * .5);
 	float curl = abs(length(f - sign(f) * w * .28) / (w * .5) - .3), leaf = smoothstep(.05, .05 - px, curl) * step(.62, r); c = mix(c, uInk * brush, leaf); h += leaf * 1.2;
 	float A = .66 + .2 * abs(cos(an * 4.)), in1 = smoothstep(A, A - px * 2., r), D = .38 + .17 * abs(sin(an * 4.)), in2 = smoothstep(D, D - px * 2., r), in3 = smoothstep(.2, .2 - px * 2., r), rim = smoothstep(.055, .055 - px, abs(r - A));
 	c = mix(c, (k < .55 ? uLo : mix(uInk, uLo, .15)) * brush, in1); c = mix(c, uAcc * brush, max(rim, in2)); c = mix(c, uLo * .9 * brush, in3); c = mix(c, uAcc, smoothstep(.08, .08 - px, r));

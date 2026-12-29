@@ -118,8 +118,8 @@ const css = (c) => `rgb(${c.map((x) => Math.round(x * 255))})`
 function dusk(c, tune, mood, x, y, w, h) { // the sky without WebGL
 	const k = c.createLinearGradient(0, y, 0, y + h), s = skyOf(tune, mood); k.addColorStop(0, css(s.uHi)); k.addColorStop(1, css(s.uLo)); c.fillStyle = k; c.fillRect(x, y, w, h)
 }
-let laid = [], spot = [0, 0, 0] // small pictures that lie side by side on the big canvas, and where the next one goes: x, y, height of this row
-function fetchSmall() { for (const [c, x, y, w, h] of laid) c.getContext('2d').drawImage(glc, x, y, w, h, 0, 0, w, h); laid = []; spot = [0, 0, 0] }
+let laid = [] // canvases whose pictures lie side by side at the bottom of the big canvas
+function fetchSmall() { let x = 0; for (const c of laid) { c.getContext('2d').drawImage(glc, -x, c.height - glc.height); x += c.width } laid = [] }
 let mini = null // the buffers of the last small picture, for the next one of its size
 // Paints a small picture with the same oils and copies it into another canvas. `plain` draws it without WebGL.
 function picture(out, w, h, g, mood, list, plain, tune = song.tune) {
@@ -127,12 +127,11 @@ function picture(out, w, h, g, mood, list, plain, tune = song.tune) {
 	if (P) {
 		if (mini?.w !== w || mini.h !== h) { mini?.free(); mini = P.view(w, h, 2) } else mini.wipe('base')
 		const v = mini; v.ground(tune, mood && { ...ruled(), ...skyOf(tune, mood), mel: contour(), uTime: 40, uBeat: 0 })
-		const look = { ...wetness(0, tune), uFinish: mood ? WORLDS[tune].finish || [0, 0, 0, 0] : [0, 0, 0, 0] }, m = typeof list === 'function' ? list(v) : list ? (lay(v, 'base', list), notesOf(list)) : []
+		const look = mood ? wetness(0, tune) : { ...wetness(0, tune), uFinish: [0, 0, 0, 0] }, m = typeof list === 'function' ? list(v) : list ? (lay(v, 'base', list), notesOf(list)) : []
 		v.wet('base', look); v.marks(m, look)
 		v.light({ ...lamp(mood || 'sunny'), uFrame: mood ? 1 : 0, uFree: 0 })
-		if (spot[0] + v.pw > glc.width) spot = [0, spot[1] + spot[2], 0]
-		if (spot[1] + v.ph > glc.height) fetchSmall()
-		v.show(spot[0], spot[1]); laid.push([out, spot[0], glc.height - spot[1] - v.ph, v.pw, v.ph]); spot[0] += v.pw; spot[2] = Math.max(spot[2], v.ph); lit = true
+		let x = laid.reduce((x, c) => x + c.width, 0); if (x + v.pw > glc.width) { fetchSmall(); x = 0 }
+		v.show(x); laid.push(out); lit = true
 	} else { const c = out.getContext('2d'); c.scale(2, 2); if (mood) dusk(c, tune, mood, 0, 0, w, h); if (plain) plain(c); else for (const s of list || []) flat(c, s, 1) }
 	geo = keep
 }
@@ -236,6 +235,7 @@ function glowing(dt, playX, row) { // light thrown by everything that is soundin
 	sparks = sparks.filter((s) => s.age < s.life)
 	return { glow, shining, flying }
 }
+function ringed(dark, wide, line) { for (const [c, w] of [[dark, wide], ['#fff', 2]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); line(); cx.stroke() } } // white on dark, so it shows on any paint
 function frame(now) {
 	asked = 0; if (!geo || !begun) return
 	if (P && !sure) try { if (!(sure = P.ready(song.tune))) return need() } catch { P = V = null } // the shaders are still being compiled, or do not work here
@@ -270,7 +270,7 @@ function frame(now) {
 	if (!V) for (const st of live) flat(cx, st, 1)
 	if (chosen && !painting) outline(chosen)
 	if (hover && !painting) {
-		if (cur === 'erase') { for (const [c, w] of [['#000a', 4], ['#fff', 2]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.arc(hover.x, hover.y, 14, 0, TAU); cx.stroke() } }
+		if (cur === 'erase') ringed('#000a', 4, () => cx.arc(hover.x, hover.y, 14, 0, TAU))
 		else if (!hover.over) { hover.st ||= prepare({ b: cur, ...brush[cur], seed: seedFor(hover.u, hover.p), pts: [[clamp(hover.u - 0.5, 0, 31.9), hover.p], [clamp(hover.u + 0.5, 0, 31.9), hover.p]] }); flat(cx, hover.st, 0.75) }
 	}
 	if (playing || head > 0) {
@@ -278,7 +278,7 @@ function frame(now) {
 		cx.fillStyle = k; cx.fillRect(x - 0.75, y0, 1.5, ph); cx.fillStyle = ink; cx.beginPath(); cx.arc(x, y0 - 6, 5, 0, TAU); cx.fill()
 		if (geo.words && playing) { const n = G.mel.findLast((n) => swingTime(G, n.t) <= b); if (n?.place) { const [x, y, room] = n.place, s = verse(); cx.font = `italic 700 ${s}px ${SERIF}`; const w = Math.min(cx.measureText(n.word).width, room + 3); cx.fillStyle = ink; cx.beginPath(); cx.roundRect(x - 4, y - s - 1, w + 7, s + 7, 6); cx.fill(); cx.fillStyle = C.wall; cx.fillText(n.word, x, y, w) } }
 	}
-	if (keys) { const kx = X(keys.u), ky = Y(keys.p, rowOf(keys.u)); for (const [c, w] of [['#000b', 5], ['#fff', 2]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.moveTo(kx - 10, ky); cx.lineTo(kx + 10, ky); cx.moveTo(kx, ky - 10); cx.lineTo(kx, ky + 10); cx.stroke() } }
+	if (keys) { const kx = X(keys.u), ky = Y(keys.p, rowOf(keys.u)); ringed('#000b', 5, () => { cx.moveTo(kx - 10, ky); cx.lineTo(kx + 10, ky); cx.moveTo(kx, ky - 10); cx.lineTo(kx, ky + 10) }) }
 	paced = moving || flow; if (paced) need()
 }
 let begun = false, sure = false, shown = false // the page is on screen, the shaders work, and the first big picture is painted

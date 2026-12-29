@@ -165,7 +165,7 @@ function showSong() {
 	$('title').src = TITLES[song.tune]; $('title').alt = G.score.name; document.title = G.score.name + ', painted'
 	if (change) { layout(); moodPictures() }
 }
-function showPlay() { $('play').classList.toggle('tuning', !!tuning); $('play').setAttribute('aria-pressed', String(playing)); $('playtext').textContent = playing ? 'Pause' : tuning ? 'Tuning up' : 'Play'; $('playicon').setAttribute('d', playing ? 'M4.500 3h2v10h-2zM9.500 3h2v10h-2z' : 'M4.500 2.500v11l9-5.500z') }
+function showPlay() { $('play').classList.toggle('tuning', !!tuning); $('play').setAttribute('aria-pressed', String(playing)); $('playtext').textContent = playing ? 'Pause' : tuning ? 'Tuning up' : 'Play'; $('playicon').setAttribute('d', playing ? 'M4.5 3h2v10h-2zM9.5 3h2v10h-2z' : 'M4.5 2.5v11l9-5.5z') }
 function toggle(button, on) { // one panel open at a time
 	for (const [b, show] of [['songtoggle', (x) => $('song').classList.toggle('open', x)], ['versions', (x) => { $('gallery').hidden = !x; if (x) hang() }], ['songs', (x) => { $('book').hidden = !x; if (x) shelve() }]]) { const x = b === button && on; show(x); $(b).setAttribute('aria-expanded', String(x)) }
 }
@@ -181,18 +181,18 @@ function pictures() {
 	for (const b of $('brushes').children) {
 		const id = b.dataset.id
 		later(b.firstChild, (c) => picture(c, 88, 38, plate(88, 38), null, (v) => {
-			if (id === 'erase') { const look = { c1: [0.42, 0.44, 0.52], c2: [0.75, 0.76, 0.8], load: 0.95 }; v.stroke('base', [[13, 23], [26, 20]], 13, 0.7, { ...look, seed: 5 }, [0, 0, 88, 38]); v.stroke('base', [[62, 17], [75, 16]], 13, 0.7, { ...look, seed: 9 }, [0, 0, 88, 38]); return [] }
+			if (id === 'erase') { const look = { c1: [0.42, 0.44, 0.52], c2: [0.75, 0.76, 0.8], load: 0.95 }; v.stroke('base', [[13, 23], [26, 20]], 13, 0.7, { ...look, seed: 5 }); v.stroke('base', [[62, 17], [75, 16]], 13, 0.7, { ...look, seed: 9 }); return [] }
 			const oil = OILS[id], m = [], pal = [...mix(oil.c2, oil.pale, 0.9), 1, ...oil.bed, 1.4]
-			v.stroke('base', Array.from({ length: 14 }, (_, i) => [12 + i * 4.9, 21 - i * 0.35 + 1.6 * Math.sin(i * 0.7)]), id === 'drums' || id === 'chords' ? 16 : 13.5, 0.75, { ...oil, seed: id.length * 7 + 3 }, [0, 0, 88, 38])
+			v.stroke('base', Array.from({ length: 14 }, (_, i) => [12 + i * 4.9, 21 - i * 0.35 + 1.6 * Math.sin(i * 0.7)]), id === 'drums' || id === 'chords' ? 16 : 13.5, 0.75, { ...oil, seed: id.length * 7 + 3 })
 			for (const [x, y, w, r] of SWATCHES[id]) { const [a, d, e, f, k] = shapeOf(id, { v: 0.8, r, deco: !w }, { x, y, w: w || 6 }, id === 'drums' ? 8 : 6.5); m.push(a, d, e, f, 0, k, 1, 0, ...pal) }
 			return m
 		}, (k) => { k.lineCap = 'round'; k.lineWidth = 20; k.strokeStyle = C[id] || C.muted; k.beginPath(); k.moveTo(16, 22); k.lineTo(72, 17); k.stroke() }))
 	}
 	const oil = OILS.tune
-	later($('play').querySelector('canvas'), (c) => picture(c, 58, 58, plate(58, 58), null, (v) => (v.stroke('base', Array.from({ length: 60 }, (_, i) => { const a = i * 0.23, r = i * 0.27; return [29 + r * Math.cos(a), 29 + r * Math.sin(a)] }), 11.5, 1, { ...oil, seed: 4 }, [0, 0, 58, 58]), []), (k) => { k.fillStyle = '#c92a0e'; k.beginPath(); k.arc(29, 29, 26, 0, TAU); k.fill() }))
+	later($('play').querySelector('canvas'), (c) => picture(c, 58, 58, plate(58, 58), null, (v) => (v.stroke('base', Array.from({ length: 60 }, (_, i) => { const a = i * 0.23, r = i * 0.27; return [29 + r * Math.cos(a), 29 + r * Math.sin(a)] }), 11.5, 1, { ...oil, seed: 4 }), []), (k) => { k.fillStyle = '#c92a0e'; k.beginPath(); k.arc(29, 29, 26, 0, TAU); k.fill() }))
 	moodPictures(); hung = shelved = false; if (!$('gallery').hidden) hang(); if (!$('book').hidden) shelve()
 }
-const moodPictures = () => { for (const b of $('moods').children) later(b.firstChild, (c) => picture(c, 45, 27, { ...grid(45, 27, 1, 0, 0, 0, 0, 0), ppc: 9 }, b.dataset.id)) }
+const moodPictures = () => { for (const b of $('moods').children) later(b.firstChild, (c) => picture(c, 45, 27, { ...plate(45, 27), ppc: 9 }, b.dataset.id)) }
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w * 2, height: h * 2 })
 let hung = false, shelved = false
 const eightBit = (def) => def.art.every((a) => a[1] === 'chip' || a[1] === 'sid')
@@ -221,19 +221,19 @@ function shelve() { // the song book: every song in front of its own world
 		later(b.querySelector('canvas'), (c) => {
 			if ($('book').hidden) { shelved = false; return }
 			if (!s) return spread10(c, w, h)
-			const keep = G; G = makeSong({ tune: id, mood: s.home, beat: 'straight' }); picture(c, w, h, grid(w, h, 1, 0, 0, 0, 0, 0), s.home, [], null, id); G = keep
+			const keep = G; G = makeSong({ tune: id, mood: s.home, beat: 'straight' }); picture(c, w, h, plate(w, h), s.home, [], null, id); G = keep
 		}, () => (s ? ready(id) : SONGS.every((s) => ready(s.id))))
 	}
 }
-function spread10(c, w, h) { fetchSmall(); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'), n = SONGS.length; SONGS.forEach((_, i) => x.drawImage($('songlist').children[i].querySelector('canvas'), (i * w * 2) / n, 0, (w * 2) / n, h * 2, (i * w * 2) / n, 0, (w * 2) / n + 1, h * 2)) } // a slice of every world
+function spread10(c, w, h) { fetchSmall(); const x = c.getContext('2d'), n = SONGS.length; SONGS.forEach((_, i) => x.drawImage($('songlist').children[i].querySelector('canvas'), (i * w * 2) / n, 0, (w * 2) / n, h * 2, (i * w * 2) / n, 0, (w * 2) / n + 1, h * 2)) } // a slice of every world
 
-buttons($('brushes'), [...BRUSHES, { id: 'erase', name: 'Eraser' }], (b) => { chosen = null; cur = b.id; hover = null; showBrush(); placePill(); need() }, () => document.createElement('canvas'))
+buttons($('brushes'), [...BRUSHES, { id: 'erase', name: 'Eraser' }], (b) => { chosen = null; cur = b.id; hover = null; showBrush(); placePill(); need() }, () => sheet(88, 38))
 for (const b of $('brushes').children) b.style.setProperty('--now', `var(--${b.dataset.id})`)
 SIZES.forEach((_, i) => { const b = document.createElement('button'), d = document.createElement('i'); d.style.width = d.style.height = 5 + i * 4.8 + 'px'; b.append(d); b.dataset.id = i; b.setAttribute('aria-label', ['Hairline', 'Thin', 'Medium', 'Fat', 'Huge'][i]); b.onclick = () => tweak({ z: i }); $('sizes').append(b) })
 const portrait = (k) => { const i = document.createElement('i'); i.style.backgroundPosition = `${(k % 5) * 25}% ${Math.floor(k / 5) * 20}%`; return i }
 buttons($('insts'), INSTRUMENTS, (it) => tweak({ i: it.id }), (_, k) => portrait(k))
 buttons($('kits'), KITS, (it) => tweak({ i: it.id }), (_, k) => portrait(INSTRUMENTS.length + k))
-buttons($('moods'), MOODS, (m) => setSong({ mood: m.id }), () => document.createElement('canvas'))
+buttons($('moods'), MOODS, (m) => setSong({ mood: m.id }), () => sheet(45, 27))
 buttons($('beats'), BEATS, (b) => setSong({ beat: b.id }), ({ id }) => {
 	const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 40 27')
 	s.innerHTML = { straight: [[5, 4], [15, 4], [25, 4], [35, 4]], swing: [[5, 4.5], [17, 2.5], [24, 4.5], [36, 2.5]], waltz: [[8, 6], [22, 3], [33, 3]] }[id].map(([x, r]) => `<circle cx="${x}" cy="14" r="${r}"/>`).join(''); return s
