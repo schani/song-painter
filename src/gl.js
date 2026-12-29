@@ -56,14 +56,15 @@ void main() {
 	o0 = vec4(clamp(c, 0., 1.), 1); o1 = vec4(h, uGloss, own, 1);
 }`],
 	// A stroke first becomes coordinates: how far across the brush, how far along, and which way it runs.
+	// aEnds: where the segment starts along the stroke, then how far its box must reach beyond each end: 2 at the ends of the stroke, elsewhere just enough to fill the outside of the bend.
 	reach: [`layout(location=0) in vec4 aSeg; layout(location=1) in vec3 aEnds; uniform float uR, uK; out vec2 vP; flat out vec4 vSeg; flat out vec3 vEnds; ${PLACE}
 void main() { vec2 a = aSeg.xy, b = aSeg.zw, d = length(b - a) > 1e-4 ? normalize(b - a) : vec2(1, 0), n = vec2(-d.y, d.x), c = corner();
-	vec2 p = mix(a - d * uR, b + d * uR, c.x) + n * uR * (c.y * 2. - 1.); vP = p; vSeg = aSeg; vEnds = aEnds; gl_Position = place(p * vec2(uK, 1)); }`,
+	vec2 e = min(aEnds.yz * uR + 1., uR), p = mix(a - d * e.x, b + d * e.y, c.x) + n * uR * (c.y * 2. - 1.); vP = p; vSeg = aSeg; vEnds = aEnds; gl_Position = place(p * vec2(uK, 1)); }`,
 	`in vec2 vP; flat in vec4 vSeg; flat in vec3 vEnds; uniform float uR, uK; out vec4 o;
 void main() { vec2 a = vSeg.xy, ba = vSeg.zw - a, pa = vP - a; float L = length(ba); vec2 d = L > 1e-4 ? ba / L : vec2(1, 0);
 	float q = dot(pa, d), c = clamp(q, 0., L), far = length(pa - d * c), side = dot(pa, vec2(-d.y, d.x));
 	if (far > uR) discard;
-	bool past = (q < 0. && vEnds.y > .5) || (q > L && vEnds.z > .5);
+	bool past = (q < 0. && vEnds.y > 1.5) || (q > L && vEnds.z > 1.5);
 	gl_FragDepth = far / uR; o = vec4(past ? side / uR : sign(side) * far / uR, vEnds.x + (past ? q : c), atan(d.y, d.x * uK), 1); }`],
 	// Then bristles: streaks along it, ridges at its edges, gaps where the brush runs dry.
 	body: ['rect', `uniform sampler2D uAt, uDry; uniform vec3 uC1, uC2; uniform float uR, uLen, uSeed, uLoad, uThick, uOn, uWay;
@@ -276,10 +277,12 @@ function makePainter(canvas) {
 			copy(from, to) { onto(to); use('copy', { ...all, uRect: [0, 0, w, h], uA: layers[from].t[0], uB: layers[from].t[1], uF: layers[from].t[2] }); rect() },
 			// path in pixels; r the brush's reach up and down, k its reach sideways as a share of that
 			stroke(to, path, r, k, look, within) {
-				const list = []; let s = 0
-				for (let i = 1; i < path.length; i++) { const [ax, ay] = path[i - 1], [bx, by] = path[i], L = Math.hypot((bx - ax) / k, by - ay); if (L < 0.01 && path.length > 2) continue; list.push(ax / k, ay, bx / k, by, s, 0, 0); s += L }
+				const list = []; let s = 0, was = null
+				for (let i = 1; i < path.length; i++) { const [ax, ay] = path[i - 1], [bx, by] = path[i], dx = (bx - ax) / k, dy = by - ay, L = Math.hypot(dx, dy); if (L < 0.01 && path.length > 2) continue
+					const turn = !was ? 2 : dx * was[0] + dy * was[1] > 0 ? Math.abs(dx * was[1] - dy * was[0]) / (L * was[2]) : 1; if (was) list[list.length - 1] = turn
+					list.push(ax / k, ay, bx / k, by, s, turn, 2); s += L; was = [dx, dy, L]
+				}
 				if (!list.length) return
-				list[5] = 1; list[list.length - 1] = 1
 				const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]), x0 = Math.max(within[0], Math.min(...xs) - r * k), y0 = Math.max(within[1], Math.min(...ys) - r), x1 = Math.min(within[0] + within[2], Math.max(...xs) + r * k), y1 = Math.min(within[1] + within[3], Math.max(...ys) + r)
 				if (x1 <= x0 || y1 <= y0) return
 				const area = [x0, y0, x1 - x0, y1 - y0]
