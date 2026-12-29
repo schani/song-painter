@@ -8,8 +8,9 @@ precision highp float; precision highp sampler2D;
 uniform vec2 uSize; uniform float uScale;
 vec2 spot() { return vec2(gl_FragCoord.x / uScale, uSize.y - gl_FragCoord.y / uScale); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float noise(vec2 p) { // hash() at the four corners of the cell, sharing what they have in common
+	vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec4 q = fract(vec4(i, i + 1.) * vec4(123.34, 456.21, 123.34, 456.21)), s = q * (q + 45.32), d = s.xzxz + s.yyww;
+	d = fract((q.xzxz + d) * (q.yyww + d)); return mix(mix(d.x, d.y, f.x), mix(d.z, d.w, f.x), f.y); }
 `
 const PLACE = `vec2 corner() { return vec2(gl_VertexID & 1, gl_VertexID >> 1 & 1); }
 vec4 place(vec2 p) { return vec4(p.x / uSize.x * 2. - 1., 1. - p.y / uSize.y * 2., 0, 1); }
