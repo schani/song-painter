@@ -171,6 +171,12 @@ function outline(st) {
 	cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.drawImage(ringLayer, 0, 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
+// Small pictures wait here, by canvas, until frame() has a moment. They borrow the big picture's canvas, so they are painted right before it.
+const small = new Map(), later = (c, go, ready) => { small.set(c, [go, ready]); need() }
+function paintSmall(ms) {
+	const t = performance.now()
+	for (const [c, [go, ready]] of small) { if (ready && !ready()) continue; small.delete(c); if (c.isConnected) go(c); if (performance.now() - t > ms) return }
+}
 let asked = 0
 const need = () => { if (!asked) asked = requestAnimationFrame(frame) }
 const dirty = () => { stale = true; need() }
@@ -219,9 +225,12 @@ function glowing(dt, playX, row) { // light thrown by everything that is soundin
 	return { glow, shining, flying }
 }
 function frame(now) {
-	asked = 0; if (!geo) return
-	const gap = now - last, busy = playing || painting || press || stale || bare || lit || sparks.length || flashes.length || pokes.length
+	asked = 0; if (!geo || !begun) return
+	if (P && !sure) try { if (!(sure = P.ready(song.tune))) return need() } catch { P = V = null } // the shaders are still being compiled, or do not work here
+	const gap = now - last, busy = small.size || playing || painting || press || stale || bare || lit || sparks.length || flashes.length || pokes.length
 	if (alive() && gap < (busy ? 12 : 30)) return need() // 60 pictures a second at most, and half that at rest
+	if (small.size) { paintSmall(shown ? 12 : 40); if (small.size) { need(); if (!shown) return } }
+	shown = true
 	const dt = clamp(gap, 0, 60) / 1000; last = now; if (paced) lag = Math.max(Math.min(gap / 1000, 0.3), lag * 0.96)
 	if (paced && gap < 3000 && !pinned && V) { // keep up on slow machines: coarser paint first, then less movement
 		slow = Math.max(0, slow + (gap > 400 ? 8 : gap > (playing ? 42 : 62) ? 1 : -0.5)); if (slow > 30) { slow = 0; if (quality > 0.5) { quality *= 0.75; layout() } else if (lively) { lively--; bare = true } }
@@ -261,6 +270,7 @@ function frame(now) {
 	if (keys) { const kx = X(keys.u), ky = Y(keys.p, rowOf(keys.u)); for (const [c, w] of [['#000b', 5], ['#fff', 2]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.moveTo(kx - 10, ky); cx.lineTo(kx + 10, ky); cx.moveTo(kx, ky - 10); cx.lineTo(kx, ky + 10); cx.stroke() } }
 	paced = moving || flow; if (paced) need()
 }
-function setUpPaint() { try { P = makePainter(glc) } catch { P = null } }
+let begun = false, sure = false, shown = false // the page is on screen, the shaders work, and the first big picture is painted
+function setUpPaint() { begun = true; sure = false; try { P = makePainter(glc) } catch { P = null } }
 glc.addEventListener('webglcontextlost', (e) => { e.preventDefault(); P = V = null; dirty() })
 glc.addEventListener('webglcontextrestored', () => { setUpPaint(); layout(); pictures() })

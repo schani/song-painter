@@ -179,49 +179,51 @@ const SWATCHES = {
 const plate = (w, h) => grid(w, h, 1, 0, 0, 0, 0, 0)
 function pictures() {
 	for (const b of $('brushes').children) {
-		const id = b.dataset.id, c = b.firstChild
-		picture(c, 88, 38, plate(88, 38), null, (v) => {
+		const id = b.dataset.id
+		later(b.firstChild, (c) => picture(c, 88, 38, plate(88, 38), null, (v) => {
 			if (id === 'erase') { const look = { c1: [0.42, 0.44, 0.52], c2: [0.75, 0.76, 0.8], load: 0.95 }; v.stroke('base', [[13, 23], [26, 20]], 13, 0.7, { ...look, seed: 5 }, [0, 0, 88, 38]); v.stroke('base', [[62, 17], [75, 16]], 13, 0.7, { ...look, seed: 9 }, [0, 0, 88, 38]); return [] }
 			const oil = OILS[id], m = [], pal = [...mix(oil.c2, oil.pale, 0.9), 1, ...oil.bed, 1.4]
 			v.stroke('base', Array.from({ length: 14 }, (_, i) => [12 + i * 4.9, 21 - i * 0.35 + 1.6 * Math.sin(i * 0.7)]), id === 'drums' || id === 'chords' ? 16 : 13.5, 0.75, { ...oil, seed: id.length * 7 + 3 }, [0, 0, 88, 38])
 			for (const [x, y, w, r] of SWATCHES[id]) { const [a, d, e, f, k] = shapeOf(id, { v: 0.8, r, deco: !w }, { x, y, w: w || 6 }, id === 'drums' ? 8 : 6.5); m.push(a, d, e, f, 0, k, 1, 0, ...pal) }
 			return m
-		}, (k) => { k.lineCap = 'round'; k.lineWidth = 20; k.strokeStyle = C[id] || C.muted; k.beginPath(); k.moveTo(16, 22); k.lineTo(72, 17); k.stroke() })
+		}, (k) => { k.lineCap = 'round'; k.lineWidth = 20; k.strokeStyle = C[id] || C.muted; k.beginPath(); k.moveTo(16, 22); k.lineTo(72, 17); k.stroke() }))
 	}
-	const dab = $('play').querySelector('canvas'), oil = OILS.tune
-	picture(dab, 58, 58, plate(58, 58), null, (v) => (v.stroke('base', Array.from({ length: 60 }, (_, i) => { const a = i * 0.23, r = i * 0.27; return [29 + r * Math.cos(a), 29 + r * Math.sin(a)] }), 11.5, 1, { ...oil, seed: 4 }, [0, 0, 58, 58]), []), (k) => { k.fillStyle = '#c92a0e'; k.beginPath(); k.arc(29, 29, 26, 0, TAU); k.fill() })
+	const oil = OILS.tune
+	later($('play').querySelector('canvas'), (c) => picture(c, 58, 58, plate(58, 58), null, (v) => (v.stroke('base', Array.from({ length: 60 }, (_, i) => { const a = i * 0.23, r = i * 0.27; return [29 + r * Math.cos(a), 29 + r * Math.sin(a)] }), 11.5, 1, { ...oil, seed: 4 }, [0, 0, 58, 58]), []), (k) => { k.fillStyle = '#c92a0e'; k.beginPath(); k.arc(29, 29, 26, 0, TAU); k.fill() }))
 	moodPictures(); hung = shelved = false; if (!$('gallery').hidden) hang(); if (!$('book').hidden) shelve()
-	need()
 }
-const moodPictures = () => { for (const b of $('moods').children) picture(b.firstChild, 45, 27, { ...grid(45, 27, 1, 0, 0, 0, 0, 0), ppc: 9 }, b.dataset.id) }
+const moodPictures = () => { for (const b of $('moods').children) later(b.firstChild, (c) => picture(c, 45, 27, { ...grid(45, 27, 1, 0, 0, 0, 0, 0), ppc: 9 }, b.dataset.id)) }
+const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w * 2, height: h * 2 })
 let hung = false, shelved = false
 const eightBit = (def) => def.art.every((a) => a[1] === 'chip' || a[1] === 'sid')
 const mine = (def) => (def.tune || 'ode') === song.tune || !def.art.length
-function hang() { // the gallery: every version of this song, painted small
+function hang() { // the gallery: every version of this song, painted small, a few at a time so the page never stalls
 	if (hung) return; hung = true
-	const keep = G, late = (d) => (!d.art.length ? 2 : eightBit(d) ? 1 : 0), list = STARTS.filter(mine).sort((a, b) => late(a) - late(b)) // the 8-bit version, then the empty page, close every list
-	buttons($('shelf'), list.map((s) => ({ name: s.name + (late(s) === 1 ? ' (8-bit)' : ''), id: STARTS.indexOf(s) })), (s) => { toggle(); start(STARTS[s.id]) }, () => document.createElement('canvas'))
-	list.forEach((def, k) => {
-		G = def.art.length ? makeSong(def) : keep
-		picture($('shelf').children[k].firstChild, 220, 88, grid(220, 88, 1, 0, 5, 0, 0, 5), def.mood || song.mood, ordered(drawStart(def, 40 + STARTS.indexOf(def)).map((s) => prepare(s))))
-	})
-	G = keep; need()
+	const late = (d) => (!d.art.length ? 2 : eightBit(d) ? 1 : 0), list = STARTS.filter(mine).sort((a, b) => late(a) - late(b)) // the 8-bit version, then the empty page, close every list
+	buttons($('shelf'), list.map((s) => ({ name: s.name + (late(s) === 1 ? ' (8-bit)' : ''), id: STARTS.indexOf(s) })), (s) => { toggle(); start(STARTS[s.id]) }, () => sheet(220, 88))
+	list.forEach((def, k) => later($('shelf').children[k].firstChild, (c) => {
+		if ($('gallery').hidden) { hung = false; return }
+		const keep = G; if (def.art.length) G = makeSong(def)
+		picture(c, 220, 88, grid(220, 88, 1, 0, 5, 0, 0, 5), def.mood || song.mood, ordered(drawStart(def, 40 + STARTS.indexOf(def)).map((s) => prepare(s)))); G = keep
+	}))
 }
-function shelve() { // the song book: every song in front of its own world, painted one after the other so the page never stalls
+function shelve() { // the song book: every song in front of its own world
 	if (shelved) return pressed($('songlist'), song.tune); shelved = true
 	buttons($('songlist'), [...SONGS.map((s) => ({ id: s.id, name: s.by })), { id: 'any', name: 'Any song, shuffled' }], (it) => { toggle(); if (it.id !== 'any') return start(STARTS.find((d) => (d.tune || 'ode') === it.id)); const v = compose(Math.floor(Math.random() * 1e9), { ...song, tune: any(Math.random, SONGS.filter((s) => s.id !== song.tune)).id }); start(v, v.strokes) }, ({ id }) => {
-		const a = document.createElement('span'), c = document.createElement('canvas'); a.append(c); a.className = 'cover'
+		const a = document.createElement('span'); a.append(sheet(240, 96)); a.className = 'cover'
 		if (id === 'any') a.append(Object.assign(document.createElement('b'), { textContent: 'Surprise me' })); else a.append(Object.assign(new Image(), { src: TITLES[id], alt: SONG[id].name }))
 		return a
 	})
 	for (const b of $('songlist').children) b.firstChild.removeAttribute('aria-hidden')
-	pressed($('songlist'), song.tune); let k = 0
-	const next = () => {
-		const b = $('songlist').children[k], id = b?.dataset.id; if (!b || $('book').hidden) { if (b) shelved = false; return }
-		const keep = G, w = 240, h = 96, s = SONG[id]; if (s) { G = makeSong({ tune: id, mood: s.home, beat: 'straight' }); picture(b.querySelector('canvas'), w, h, grid(w, h, 1, 0, 0, 0, 0, 0), s.home, [], null, id); G = keep } else spread10(b.querySelector('canvas'), w, h)
-		k++; need(); requestAnimationFrame(next)
+	pressed($('songlist'), song.tune); const w = 240, h = 96, ready = (id) => !P || P.ready(id); for (const s of SONGS) ready(s.id) // the browser prepares all grounds side by side
+	for (const b of $('songlist').children) {
+		const id = b.dataset.id, s = SONG[id]
+		later(b.querySelector('canvas'), (c) => {
+			if ($('book').hidden) { shelved = false; return }
+			if (!s) return spread10(c, w, h)
+			const keep = G; G = makeSong({ tune: id, mood: s.home, beat: 'straight' }); picture(c, w, h, grid(w, h, 1, 0, 0, 0, 0, 0), s.home, [], null, id); G = keep
+		}, () => (s ? ready(id) : SONGS.every((s) => ready(s.id))))
 	}
-	requestAnimationFrame(next)
 }
 function spread10(c, w, h) { c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'), n = SONGS.length; SONGS.forEach((_, i) => x.drawImage($('songlist').children[i].querySelector('canvas'), (i * w * 2) / n, 0, (w * 2) / n, h * 2, (i * w * 2) / n, 0, (w * 2) / n + 1, h * 2)) } // a slice of every world
 
@@ -279,6 +281,7 @@ setInterval(() => { if (readColours()) { bare = true; pictures(); showSong(); di
 still.addEventListener?.('change', dirty)
 
 parsed.then(async () => { await Promise.all(strokes.map((s) => load(s.i))); for (const b of BRUSHES) await load(brush[b.id].i) }) // the song's players first, then those the brushes start with
-readColours(); setUpPaint(); layout(); pictures()
+readColours()
 let saved = null; try { saved = localStorage.getItem('ode-to-joy') } catch { /* no storage here */ }
 try { if (!saved) throw 0; restore(saved) } catch { Object.assign(song, { tune: 'ode', mood: 'sunny', beat: 'straight', bpm: 126, key: 0 }); G = makeSong(song); strokes = drawStart(STARTS[0], 40); recompile(); showSong(); showBrush(); fixLoop() }
+requestAnimationFrame(() => setTimeout(() => { setUpPaint(); layout(); pictures() })) // show the page first: getting the graphics going takes a while

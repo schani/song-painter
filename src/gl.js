@@ -206,26 +206,25 @@ void main() {
 function makePainter(canvas) {
 	const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' })
 	if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null
-	const programs = {}
-	function build(name, v, f) {
-		const p = gl.createProgram()
-		for (const [kind, src] of [[gl.VERTEX_SHADER, v === 'rect' ? SHADERS.rect[0] : v], [gl.FRAGMENT_SHADER, f]]) {
-			const s = gl.createShader(kind); gl.shaderSource(s, GLSL.replace(/vec2 spot[^\n]*\n/, (m) => (kind === gl.VERTEX_SHADER ? '' : m)) + src); gl.compileShader(s)
-			if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(s))
-			gl.attachShader(p, s)
-		}
-		gl.linkProgram(p)
-		if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getProgramInfoLog(p))
-		const set = {}; let unit = 0
+	const programs = {}, parallel = gl.getExtension('KHR_parallel_shader_compile')
+	function build(name, v, f) { // only starts the work, so the browser can do all of them side by side while the page goes on
+		const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, v === 'rect' ? SHADERS.rect[0] : v], [gl.FRAGMENT_SHADER, f]].map(([kind, src]) => {
+			const s = gl.createShader(kind); gl.shaderSource(s, GLSL.replace(/vec2 spot[^\n]*\n/, (m) => (kind === gl.VERTEX_SHADER ? '' : m)) + src); gl.compileShader(s); gl.attachShader(p, s); return s
+		})
+		gl.linkProgram(p); programs[name] = { p, parts }
+	}
+	function finish(name) { // waits until it is done, and finds its uniforms
+		const { p, parts } = programs[name], set = {}; let unit = 0
+		if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + [...parts.map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(p)].join(' '))
 		for (let i = 0; i < (gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0); i++) {
 			const a = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, a.name)
 			if (a.type === gl.SAMPLER_2D) { const k = unit++; gl.useProgram(p); gl.uniform1i(l, k); set[a.name] = (t) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t) } }
 			else set[a.name] = { [gl.FLOAT]: (x) => gl.uniform1f(l, x), [gl.INT]: (x) => gl.uniform1i(l, x), [gl.FLOAT_VEC2]: (x) => gl.uniform2fv(l, x), [gl.FLOAT_VEC3]: (x) => gl.uniform3fv(l, x), [gl.FLOAT_VEC4]: (x) => gl.uniform4fv(l, x) }[a.type]
 		}
-		programs[name] = { p, set }
+		programs[name].set = set
 	}
 	for (const name in SHADERS) if (SHADERS[name].length > 1 && name !== 'ground') build(name, ...SHADERS[name])
-	const use = (name, values) => { const { p, set } = programs[name]; gl.useProgram(p); for (const k in values) set[k]?.(values[k]) }
+	const basic = Object.keys(programs), use = (name, values) => { if (!programs[name].set) finish(name); const { p, set } = programs[name]; gl.useProgram(p); for (const k in values) set[k]?.(values[k]) }
 	const texture = (w, h, format, smooth) => {
 		const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h)
 		for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x)
@@ -308,5 +307,7 @@ function makePainter(canvas) {
 			shine(list, sparks, night, look) { for (const [L, m] of [[list, 1], [sparks, 2]]) if (L.length) { onto(null, night ? 'add' : 'over'); use('mark', { ...all, ...pull, ...look, uFree: m === 1 ? look.uFree : 0, uPad: m === 1 ? 9 : 0, uMode: m, uSolid: night ? 0 : 1 }); marks(L) } }
 		}
 	}
-	return { gl, view }
+	// Can this world be painted without waiting? The first question starts its ground. Throws when the graphics cannot do it.
+	const ready = (world) => { const all = [...basic, groundFor(world)].filter((n) => !programs[n].set); if (parallel && !all.every((n) => gl.getProgramParameter(programs[n].p, parallel.COMPLETION_STATUS_KHR))) return false; all.forEach(finish); return true }
+	return { gl, view, ready }
 }
