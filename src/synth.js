@@ -43,8 +43,8 @@ const KIT = Object.fromEntries(KITS.map((k) => [k.id, k]))
 const ease = (o, sec = 0.02) => { const n = Math.floor(sec * SR); for (let i = 0; i < n; i++) o[o.length - 1 - i] *= i / n; return o }
 // Steady sounds return a loop, so notes can last as long as they like. Its end melts into the moment before its start.
 function hold(ch, pre, loop, melt = 0.3) {
-	const X = Math.floor(melt * SR), a = Math.floor(pre * SR), end = Math.floor((pre + loop) * SR)
-	for (const o of ch) for (let i = 0; i < X; i++) { const k = ((i / X) * Math.PI) / 2; o[end - X + i] = o[end - X + i] * Math.cos(k) + o[a - X + i] * Math.sin(k) }
+	const X = Math.floor(melt * SR), a = Math.floor(pre * SR), end = Math.floor((pre + loop) * SR), C = Math.cos(Math.PI / 2 / X), S = Math.sin(Math.PI / 2 / X)
+	for (const o of ch) for (let i = 0, c = 1, s = 0; i < X; i++) { o[end - X + i] = o[end - X + i] * c + o[a - X + i] * s; const was = c; c = c * C - s * S; s = s * C + was * S } // c and s: cosine and sine, turned a little further each time
 	return { ch, loop: [pre, pre + loop] }
 }
 // The synthesizer: detuned saws and a square an octave below, through a four-stage filter that closes after each attack.
@@ -55,23 +55,39 @@ const DESK = {
 	pluck: { osc: [[-8, 1, -0.6], [0, 0.8, 0], [9, 1, 0.6]], sub: 0.3, bite: 1.6, cut: (f, t) => 350 + f * 1.6 + 7500 * Math.exp(-t / 0.085), amp: (t) => 0.22 + 0.78 * Math.exp(-t / 0.22) },
 	bass: { osc: [[-6, 1, 0], [6, 1, 0]], sub: 1.1, bite: 2.3, cut: (f, t) => 170 + f * 2.5 + 2400 * Math.exp(-t / 0.13), amp: (t) => 0.75 + 0.25 * Math.exp(-t / 0.2) }
 }
+const BEND = Float64Array.from({ length: 2050 }, (_, i) => Math.tanh(i / 256 - 4)) // read between its steps; nothing in the synthesizer gets as far as 4
 function analog(patch, m) {
-	const P = DESK[patch], f = hz(m), fs = SR * 2, N = Math.ceil(2.7 * SR), R = rand(m + 7), L = new Float32Array(N), Rt = new Float32Array(N), T = Math.tanh
-	const osc = P.osc.map(([c, g, p]) => ({ d: (f * Math.pow(2, (c + R() * 2 - 1) / 1200)) / fs, x: R(), l: g * Math.cos(((p + 1) * Math.PI) / 4), r: g * Math.sin(((p + 1) * Math.PI) / 4) })), low = { d: f / 2 / fs, x: 0 }
-	const gain = 0.9 / Math.sqrt(P.osc.reduce((s, o) => s + o[1] * o[1], 0)), a = [0, 0, 0, 0], b = [0, 0, 0, 0]
-	const corner = (x, d) => (x < d ? -((1 - x / d) ** 2) : x > 1 - d ? (1 - (1 - x) / d) ** 2 : 0) // rounds a saw's jump, so it does not whistle
-	let g = 0, amp = 1, pl = 0, pr = 0
-	for (let i = 0; i < N * 2; i++) {
-		if (!(i & 31)) { const t = i / fs; g = 1 - Math.exp((-TAU * Math.min(P.cut(f, t), 18000)) / fs); amp = P.amp ? P.amp(t) : 1 }
-		let l = 0, r = 0
-		for (const o of osc) { o.x += o.d; if (o.x >= 1) o.x -= 1; const y = 2 * o.x - 1 - corner(o.x, o.d); l += y * o.l; r += y * o.r }
-		low.x += low.d; if (low.x >= 1) low.x -= 1
-		const half = low.x < 0.5 ? low.x + 0.5 : low.x - 0.5, sq = (low.x < 0.5 ? 1 : -1) + corner(low.x, low.d) - corner(half, low.d), s = sq * P.sub * 0.6
-		const u = T((l + s) * gain - P.bite * a[3]), v = T((r + s) * gain - P.bite * b[3])
-		a[0] += g * (u - a[0]); b[0] += g * (v - b[0]); for (let k = 1; k < 4; k++) { a[k] += g * (a[k - 1] - a[k]); b[k] += g * (b[k - 1] - b[k]) }
-		if (i & 1) { L[i >> 1] = (a[3] + pl) * amp; Rt[i >> 1] = (b[3] + pr) * amp } else { pl = a[3]; pr = b[3] }
+	const P = DESK[patch], f = hz(m), fs = SR * 2, N = Math.ceil(2.7 * SR), R = rand(m + 7), stereo = patch !== 'bass', L = new Float32Array(N), Rt = new Float32Array(N)
+	const gain = (256 * 0.9) / Math.sqrt(P.osc.reduce((s, o) => s + o[1] * o[1], 0)), sub = P.sub * 0.6 * gain, bite = P.bite * 256 // 256 and 1024: loudness counted in steps of BEND
+	let l = 1024 + sub, r = l, dl = 0, dr = 0, g = 0, h = 0, g2 = 0, g3 = 0, g4 = 0, amp = 1, pl = 0, pr = 0, a0 = 0, a1 = 0, a2 = 0, a3 = 0, b0 = 0, b1 = 0, b2 = 0, b3 = 0
+	// The waves are straight lines with a jump now and then. All lines together are one line, l and r, and only the jumps are worked out one by one, rounded, so they do not whistle.
+	const jl = new Float64Array(64), jr = new Float64Array(64), jumps = [{ at: fs / f, every: fs / f, left: -sub, right: -sub, turn: -1 }] // the square goes down, up, down
+	for (const [c, loud, p] of P.osc) {
+		const d = (f * Math.pow(2, (c + R() * 2 - 1) / 1200)) / fs, x = R(), left = gain * loud * Math.cos(((p + 1) * Math.PI) / 4), right = gain * loud * Math.sin(((p + 1) * Math.PI) / 4)
+		l += left * (2 * x - 1); r += right * (2 * x - 1); dl += 2 * d * left; dr += 2 * d * right
+		jumps.push({ at: (1 - x) / d, every: 1 / d, left: -left, right: -right, turn: 1 })
 	}
-	return hold(patch === 'bass' ? [L] : [L, Rt], 0.9, 1.8)
+	for (let i = 0; i < N * 2; i++) {
+		if (!(i & 31)) {
+			const t = i / fs; g = 1 - Math.exp((-TAU * Math.min(P.cut(f, t), 18000)) / fs); h = 1 - g; g2 = g * g; g3 = g2 * g; g4 = g3 * g; amp = P.amp ? P.amp(t) : 1
+			for (const J of jumps) for (; J.at <= i + 33; J.at += J.every, J.left *= J.turn, J.right *= J.turn) {
+				const n = Math.ceil(J.at), a = (n - J.at) ** 2, b = (1 - n + J.at) ** 2, c = 2 - a - b, j = (n - 1) & 63, k = n & 63, e = (n + 1) & 63
+				jl[j] += J.left * a; jl[k] += J.left * c; jl[e] += J.left * b; jr[j] += J.right * a; jr[k] += J.right * c; jr[e] += J.right * b
+			}
+			if (!i) { l += jl[0]; r += jr[0]; jl[0] = jr[0] = 0 }
+		}
+		// Four times a += g * (what comes in - a), one stage after the other, written so that the processor waits least.
+		const j = (i + 1) & 63; l += dl + jl[j]; jl[j] = 0
+		const x = l - bite * a3, k = x | 0, y = BEND[k] + (x - k) * (BEND[k + 1] - BEND[k]), p = a1 + g * a0, q = a2 + g * p
+		a3 = h * (a3 + g * q) + g4 * y; a2 = h * q + g3 * y; a1 = h * p + g2 * y; a0 = h * a0 + g * y
+		if (i & 1) L[i >> 1] = (a3 + pl) * amp; else pl = a3
+		if (!stereo) continue
+		r += dr + jr[j]; jr[j] = 0
+		const v = r - bite * b3, n = v | 0, w = BEND[n] + (v - n) * (BEND[n + 1] - BEND[n]), s = b1 + g * b0, u = b2 + g * s
+		b3 = h * (b3 + g * u) + g4 * w; b2 = h * u + g3 * w; b1 = h * s + g2 * w; b0 = h * b0 + g * w
+		if (i & 1) Rt[i >> 1] = (b3 + pr) * amp; else pr = b3
+	}
+	return hold(stereo ? [L, Rt] : [L], 0.9, 1.8)
 }
 
 // Even out loudness, as the ear weighs it: the loudest quarter second of every sound lands on the level its pitch calls for.
@@ -92,7 +108,7 @@ function heard(ch, sec) {
 	return 10 * Math.log10(best / (H * 4) + 1e-12)
 }
 function level(ch, target, sec = 0.25) {
-	let top = 0; for (const c of ch) for (const v of c) top = Math.max(top, Math.abs(v))
+	let top = 0; for (const c of ch) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > top) top = v }
 	const k = Math.min(Math.pow(10, (target - heard(ch, sec)) / 20), 1.6 / (top || 1))
 	for (const c of ch) for (let i = 0; i < c.length; i++) c[i] *= k
 	return ch
