@@ -9,6 +9,7 @@ const ELISE = '5_ 5b_ 5_ 2_ 4_ 3_ 1 r_ 3,_ 5,_ 1_|2 r_ 5,_ 1b_ 2_ 3 r_ 5,_ 5_ 5b
 const KING = '1_ 2_ 3_ 4_ 5_ 3_ 5|5b_ 2_ 5b 4_ 2b_ 4|1_ 2_ 3_ 4_ 5_ 3_ 5_ 8_|7_ 5_ 3_ 5_ 7 r|'
 const STAR = '1 1 5 5|6 6 5-|4 4 3 3|2 2 1-|'
 const JINGLE = '3 3 3-|3 3 3-|3 5 1. 2_|3--|4 4 4. 4_|4 3 3 3_ 3_|'
+const LAWRENCE = '4_ 5_ 4_ 1_ 4-|r 4_ 5_ 4_ 5_ 7_ 5_|4_ 5_ 4_ 1_ 3-|r 10 9 5|4_ 5_ 4_ 1_ 4-|r 4_ 5_ 4_ 5_ 7_ 5_|'
 const SONGS = [
 	{
 		id: 'ode', name: 'Ode to Joy', by: 'Beethoven, 1824', of: 2, home: 'sunny',
@@ -78,6 +79,14 @@ const SONGS = [
 		tune: '1 1 2-|1 1 2-|1 2 3 2|1 2_ 1_ 6,-|5, 3, 5, 6,|5, 5,_ 3,_ 2,-|1 2 3 2|1 2_ 1_ 6,-|5, 3, 5, 6,|5, 5,_ 3,_ 2,-|1 1 2-|1 1 2-|5, 6, 2_ 1_ 6,|5,--|5, 6, 2_ 1_ 6,|5,--',
 		words: 'Sa- ku- ra, sa- ku- ra, ya- yo- i no so- ra * wa mi- wa- ta- su ka- gi- * ri. Ka- su- mi ka ku- mo * ka, ni- o- i zo i- zu- * ru. I- za- ya, i- za- ya, ' + again(2, 'mi ni yu- * * kan.'),
 		chords: '0m 7m 0m 7m 0m 0m 0m 8M 0m 0m 0m 7m 0m 0m 0m 8M 0m 0m 0m 7m 0m 7m 0m 7m 0m 8M 7m 7m 0m 8M 7m 7m'
+	},
+	{
+		id: 'lawrence', name: 'Merry Christmas, Mr. Lawrence', by: 'Ryuichi Sakamoto, 1983', of: 2, home: 'sad', key: -4,
+		tune: LAWRENCE + '4_ 5_ 4_ 3_ 1--|z z r-|' + LAWRENCE + '4_ 5_ 4_ 3_ 1-.|z r_ 2 3.',
+		chords: '8M 8M 8M 8M 10d 10d 10d 10d 0m 0m 0n 0n 0m 0m 0m 10M ' +
+			'8M 8M 8M 8M 10d 10d 10d 10d 0m 0m 0n 0n 0m 0m 10M 10M ' +
+			'8M 8M 8j 8j 10d 10d 10d 10d 0m 0m 0n 0n 0m 0m 0m 10M ' +
+			'8M 8M 8j 8j 10d 10d 10d 10d 0m 0m 0n 0n 0m 0m 3M 3M'
 	}
 ]
 const SONG = Object.fromEntries(SONGS.map((s) => [s.id, s]))

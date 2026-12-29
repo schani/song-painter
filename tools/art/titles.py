@@ -10,7 +10,8 @@ for p in sorted(glob.glob(art + '/originals/title-*.webp')):
         lab, n = nd.label(mask); return np.isin(lab, 1 + np.flatnonzero(nd.sum(mask, lab, range(1, n + 1)) > least))
     keep = parts(solid, 400); keep = parts(nd.binary_opening(keep, iterations=2) | nd.binary_erosion(keep, iterations=1), 900)
     soft = np.clip(nd.gaussian_filter(keep.astype(float), 1.2) * 1.6 - .3, 0, 1); ys, xs = np.where(keep); box = np.s_[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    rgb, a = im[box][..., :3], soft[box]; h, w = a.shape; k = min(W / w, H / h); size = (round(w * k), round(h * k))
+    height, quality = (60, 12) if name == 'title-lawrence' else (H, 32) # keep the page under 4 MB
+    rgb, a = im[box][..., :3], soft[box]; h, w = a.shape; k = min(W / w, height / h); size = (round(w * k), round(h * k))
     small = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize(size, Image.LANCZOS))
     A = np.clip(small(a), 0, 1); colour = [np.clip(small(rgb[..., i] * a) / np.maximum(A, .004), 0, 255) for i in range(3)] # shrunk premultiplied, so the edges stay clean
-    f = f'{out}/{name}.avif'; Image.fromarray(np.dstack(colour + [A * 255]).astype(np.uint8)).save(f, quality=32, speed=2, subsampling='4:2:0'); print(name, size, os.path.getsize(f), 'bytes')
+    f = f'{out}/{name}.avif'; Image.fromarray(np.dstack(colour + [A * 255]).astype(np.uint8)).save(f, quality=quality, speed=2, subsampling='4:2:0'); print(name, size, os.path.getsize(f), 'bytes')

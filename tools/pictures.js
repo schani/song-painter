@@ -3,7 +3,7 @@
 // The page plays on a made-up clock, one picture at a time, so a slow machine can still show every song at full quality.
 const { chromium, devices } = require('playwright'), { execFileSync, spawn } = require('child_process'), path = require('path'), fs = require('fs')
 const docs = path.join(__dirname, '..', 'docs'), page = 'file://' + path.join(__dirname, '..', 'dist', 'test.html'), only = process.argv.slice(2), wanted = (n) => !only.length || only.includes(n)
-const SONGS = { ode: 'Orchestra', star: 'Toy shop', green: 'Royal court', elise: 'Music box', ave: 'Cathedral', king: 'Boss fight', jingle: 'Sleigh ride', danube: 'Vienna ballroom', market: 'Market day', auld: 'Fireworks', sakura: 'Petal rain' }
+const SONGS = { ode: 'Orchestra', star: 'Toy shop', green: 'Royal court', elise: 'Music box', ave: 'Cathedral', king: 'Boss fight', jingle: 'Sleigh ride', danube: 'Vienna ballroom', market: 'Market day', auld: 'Fireworks', sakura: 'Petal rain', lawrence: 'Music box and piano' }
 const FILM = [['star', 'Toy shop', 16], ['king', 'Creeping in', 20], ['ave', 'Cathedral', 24], ['danube', 'Vienna ballroom', 40], ['auld', 'Fireworks', 38]], FPS = 12, SECONDS = 1.75
 
 const clock = () => { // runs inside the page

@@ -6,7 +6,7 @@
 
 Every song hides a whole orchestra under the paint. Each brush uncovers one part of it: the tune, a second voice, chords, ripples, bass or drums. Where you paint decides what you hear. Left to right is time, low to high is pitch, and a fatter brush brings in more notes. Whatever you paint fits the song, so you cannot play a wrong note.
 
-There are 11 songs, 76 ready-made versions, 10 brushes with 50 styles, 20 players and 6 drum kits. **Shuffle** composes a new version every time.
+There are 12 songs, 82 ready-made versions, 10 brushes with 50 styles, 20 players and 6 drum kits. **Shuffle** composes a new version every time.
 
 [![Ave Maria by candlelight](docs/page.jpg)](https://schani.github.io/song-painter/)
 
@@ -21,7 +21,9 @@ The paint is wet. It creeps along its bristles, ripples when a note sounds and g
 | ![Ave Maria](docs/song-ave.jpg) **Ave Maria**, Schubert | ![Mountain King](docs/song-king.jpg) **In the Hall of the Mountain King**, Grieg |
 | ![Jingle Bells](docs/song-jingle.jpg) **Jingle Bells**, Pierpont | ![The Blue Danube](docs/song-danube.jpg) **The Blue Danube**, Johann Strauss |
 | ![Korobeiniki](docs/song-market.jpg) **Korobeiniki**, Russian folk song | ![Auld Lang Syne](docs/song-auld.jpg) **Auld Lang Syne**, Scottish |
-| ![Sakura](docs/song-sakura.jpg) **Sakura**, Japanese | ![The song book](docs/songs.jpg) **The song book** |
+| ![Sakura](docs/song-sakura.jpg) **Sakura**, Japanese | ![Merry Christmas, Mr. Lawrence](docs/song-lawrence.jpg) **Merry Christmas, Mr. Lawrence**, Ryuichi Sakamoto |
+
+![The song book](docs/songs.jpg)
 
 ## Every song has its own versions
 
@@ -72,4 +74,4 @@ The piano is the [Salamander Grand](https://github.com/sfzinstruments/Salamander
 
 ## License
 
-[MIT](LICENSE), except for the recordings in [`sound/`](sound). They keep the licenses listed in [CREDITS.md](CREDITS.md).
+[MIT](LICENSE), except for Ryuichi Sakamoto’s composition *Merry Christmas, Mr. Lawrence* and the recordings in [`sound/`](sound). The recordings keep the licenses listed in [CREDITS.md](CREDITS.md).

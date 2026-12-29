@@ -105,6 +105,32 @@ const WORLDS = {
 	c = s < 9. ? uHi : s < 11. ? uInk : s < 14. ? uHi * .55 : s < 24. ? uLo : s < 25. ? uAcc : s < 28. ? uLo : uInk; float t = up ? f.x : f.y;
 	c *= (.72 + .3 * (1. - t * t)) * (.9 + .2 * hash(up ? vec2(i.x, 1.) : vec2(2., i.y))) * (1. + .2 * fold); h = 1.1 * (1. - t * t) + .5 * noise(P / 1.7);`
 	},
+	lawrence: {
+		night: '#192346 #12444d #ffc26b #302d51', day: '#a59cb6 #3a7b7b #ffd080 #554e76', wave: [0.29, 0.984, 1.05], life: { shape: 6, many: 28, size: [1.1, 2.5], move: 'twinkle', tint: [2, 2] },
+		ground: `float shore = .43, depth = max(0., (v - shore) / (1. - shore)), grain = noise(P / 2.5);
+	c = mix(uHi, mix(uHi, uAcc, .35), exp(-abs(v - shore) * 7.)) * (.96 + .08 * grain); h = .5 * grain;
+	if (v < shore) {
+		for (float i = 0.; i < 3.; i++) {
+			float x = P.x / (U * (155. - 30. * i)) + i * 16., ridge = .25 + i * .047 + .24 * (noise(vec2(x, i)) - .5) + .024 * (noise(vec2(x * 4., i)) - .5);
+			c = mix(c, mix(uInk, uHi, .56 - i * .22) * (1. + .1 * (grain - .5)), smoothstep(ridge - 1. / K, ridge + 1. / K, v) * (.7 + .14 * i));
+		}
+	} else {
+		float ripple = P.y + (1. + 3. * depth) * sin(P.x / (34. * U) + T * .8 + depth * 11.);
+		vec3 a = dab(ripple + 400., P.x + T * 5., max(4., 8. * U), 17.);
+		c = mix(mix(uLo, uHi, .38), uLo * .8, depth) * (.83 + .26 * a.z + .12 * a.y);
+		c = mix(c, uAcc, .17 * exp(-depth * 9.)); h = 1.3 * a.x * a.z;
+	}
+	float w = 114. * U, x = P.x - T * 4., cell = floor(x / w), seed = hash(vec2(cell, 5.)), size = U * (3.8 + 5.6 * seed);
+	vec2 p = vec2(x - (cell + .26 + .48 * hash(vec2(cell, 3.))) * w, P.y - K * (.51 + .29 * seed) - 1.8 * U * sin(T * 1.2 + cell * 4.));
+	float flicker = .91 + .07 * sin(T * 3.1 + cell * 6.) + .08 * B, d = length(p / vec2(1., .8)) / size;
+	float halo = exp(-d * d * .15) * flicker, y = max(0., p.y) / size, sway = p.x + size * .47 * sin(y * 3. + T * 2.);
+	float spread = sway / (size * (1. + y * .21)), reflection = smoothstep(.25, .95, y) * exp(-y * .54 - spread * spread) * (.2 + .8 * noise(vec2(P.x / (8. * U), y * 4. - T)));
+	float box = max(abs(p.x) - size * (.79 + .13 * clamp(-p.y / size, -.7, .7)), abs(p.y + size * .27) - size * .69);
+	float paper = 1. - smoothstep(-.6, .7, box), flame = exp(-d * d * 1.8) * flicker, seam = 1. - smoothstep(.1, .9, abs(p.y - size * .32));
+	c = mix(c, uAcc, clamp(.24 * halo + .8 * reflection, 0., 1.));
+	c = mix(c, mix(uAcc * (.76 - .24 * seam + .23 * grain), vec3(1., .96, .77), flame), paper);
+	h += paper * 1.1; own = .42 * halo + .32 * reflection + .76 * paper * flame;`
+	},
 	sakura: {
 		night: '#2b2340 #4a3f63 #f08bab #8d95c8', day: '#fbf3ea #f3d3da #e8587f #6b80ad', wave: [0.2, 0.985, 1.2], life: { shape: 13, many: 34, size: [4, 8], move: 'fall', tint: [2, 2], slow: 1 },
 		ground: `float fibre = noise(P * vec2(.05, .9) + 3. * noise(P / 30.)); c = mix(uHi, uLo, smoothstep(0., 1., v + (noise(P / vec2(160, 40) + T * .02) - .5) * .7)) * (.93 + .14 * fibre); h = .8 * fibre;

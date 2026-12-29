@@ -94,3 +94,11 @@ more('ave',
 	['Slow dance', 'jazzy', 'swing', 76, 0, 'chords piano 4 2 0 32 58, bass dbass 1 1 0 32 42, tune clarinet 2 1 0 8 b, drums band 3 4 4 32 56, fancy trumpet 4 1 8 24 b, partner strings 1 1 16 32 72, tune trumpet 2 2 24 32 b'],
 	['Save point', 'sunny', 'straight', 72, 0, 'ripple chip 0 2 0 16 62, tune chip 2 1 0 16 c, bass chip 0 1 4 16 42, chords chip 0 2 16 32 58, drums sid 5 4 16 32 56, bass chip 3 1 16 32 42, tune chip 0 1 16 32 c, shadow chip 1 0 16 32 b']
 )
+more('lawrence',
+	['Music box and piano', 'sad', 'straight', 96, -4, 'tune piano 0 1 0 32 b, tune musicbox 0 0 0 32 c, bass piano 0 1 0 32 40, ripple piano 3 1 0 32 55, chords piano 0 2 16 32 60'],
+	['Chamber strings', 'sad', 'straight', 86, -4, 'tune violin 2 1 0 32 b, bass strings 0 1 0 32 46, chords strings 0 2 0 32 56 59'],
+	['Piano waltz', 'sad', 'waltz', 132, -4, 'tune piano 2 1 0 32 b, bass piano 2 1 0 32 45, ripple piano 3 0 16 32 76'],
+	['Evening service', 'sad', 'straight', 76, -4, 'tune clarinet 2 1 0 16 b, tune choir 2 1 16 32 b, bass organ 0 1 0 32 46, chords organ 0 1 0 16 57, chords choir 0 2 16 32 58'],
+	['Light trails', 'sad', 'swing', 116, -4, 'tune synth 2 1 0 32 b, bass synth 3 1 0 32 42, chords synth 2 1 4 16 56, ripple synth 2 1 16 32 82'],
+	['Winter cartridge', 'sad', 'straight', 128, -4, 'tune chip 0 1 0 16 b, tune chip 3 1 16 32 b, bass chip 3 1 0 32 42, ripple chip 1 1 0 16 59, chords chip 0 1 16 32 58']
+)
